@@ -87,7 +87,7 @@ def info_meteo(codice):
 
 
 def genera_scheda_sinottica(res_ecmwf, res_gfs, res_icon):
-  """Chiama Gemini API per generare l'analisi tecnica e il riassunto pratico."""
+  """Chiama Gemini API con 3 tentativi per generare analisi tecnica e riassunto pratico."""
   api_key = os.environ.get("GEMINI_API_KEY")
   if not api_key:
     print("Avviso: GEMINI_API_KEY non trovata, salto scheda AI.")
@@ -136,24 +136,29 @@ def genera_scheda_sinottica(res_ecmwf, res_gfs, res_icon):
   - Massimo 115 parole totali.
   """
 
-  try:
-    client = genai.Client(api_key=api_key)
-    response = client.models.generate_content(
-        model="gemini-3.8-flash",
-        contents=prompt,
-    )
-    testo_html = response.text.replace("```html", "").replace("```", "").strip()
-    return f"""
-    <div class="card" style="border-left: 4px solid #1e3a8a;">
-        <h2>🧭 ANALISI SINOTTICA & TENDENZA <span style="font-size:0.75rem; font-weight:normal; color:#64748b;">Agg. {ora_agg}</span></h2>
-        <div style="font-size: 0.85rem; line-height: 1.5; color: #334155;">
-            {testo_html}
-        </div>
-    </div>
-    """
-  except Exception as e:
-    print(f"Avviso: generazione commento AI saltata ({e})")
-    return ""
+  client = genai.Client(api_key=api_key)
+  for tentativo in range(3):
+    try:
+      response = client.models.generate_content(
+          model="gemini-3.8-flash",
+          contents=prompt,
+      )
+      testo_html = response.text.replace("```html", "").replace("```", "").strip()
+      return f"""
+      <div class="card" style="border-left: 4px solid #1e3a8a;">
+          <h2>🧭 ANALISI SINOTTICA & TENDENZA <span style="font-size:0.75rem; font-weight:normal; color:#64748b;">Agg. {ora_agg}</span></h2>
+          <div style="font-size: 0.85rem; line-height: 1.5; color: #334155;">
+              {testo_html}
+          </div>
+      </div>
+      """
+    except Exception as e:
+      print(f"Tentativo AI {tentativo + 1}/3 fallito ({e})")
+      if tentativo < 2:
+        time.sleep(4)
+
+  print("Avviso: generazione commento AI saltata dopo 3 tentativi.")
+  return ""
 
 
 # 1. SCARICA I 3 MODELLI SEPARATAMENTE (evita blocchi del server)
