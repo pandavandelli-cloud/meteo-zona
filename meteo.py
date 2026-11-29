@@ -6,13 +6,32 @@ import pandas as pd
 import requests
 from google import genai
 
-# --- CONFIGURAZIONE ZONA ---
-NOME_ZONA = "Scandiano & Zona"
-LAT = 44.598
-LON = 10.695
 STORICO_FILE = "storico_meteo.csv"
 BASE_API = "https://" + "api.open-meteo.com" + "/v1/forecast"
-HEADERS = {"User-Agent": "MeteoScandianoApp/1.0"}
+HEADERS = {"User-Agent": "MeteoMultiZonaApp/1.0"}
+
+LOCALITA = [
+    {
+        "id": "scandiano",
+        "nome": "Scandiano & Zona",
+        "icona_titolo": "📍",
+        "lat": 44.598,
+        "lon": 10.695,
+        "file_html": "index.html",
+        "contesto_ai": "Scandiano (Emilia-Romagna, pedecollina)",
+        "focus_ai": "temperature, nebbie o sole, vento, precipitazioni",
+    },
+    {
+        "id": "lama_mocogno",
+        "nome": "Lama Mocogno",
+        "icona_titolo": "🏔️",
+        "lat": 44.307,
+        "lon": 10.731,
+        "file_html": "lama-mocogno.html",
+        "contesto_ai": "Lama Mocogno (Appennino Modenese, 840 m s.l.m.)",
+        "focus_ai": "temperature, gelate, vento di crinale, pioggia o neve",
+    },
+]
 
 GIORNI_SETTIMANA = [
     "Lunedì",
@@ -25,15 +44,15 @@ GIORNI_SETTIMANA = [
 ]
 
 
-def scarica_modello(modello, con_barica=False):
+def scarica_modello(lat, lon, modello, con_barica=False):
   """Scarica un singolo modello alla volta con timeout ampio e retry."""
   campi_orari = ["temperature_2m"]
   if con_barica:
     campi_orari.extend(["pressure_msl", "geopotential_height_500hPa"])
 
   params = {
-      "latitude": LAT,
-      "longitude": LON,
+      "latitude": lat,
+      "longitude": lon,
       "daily": [
           "weather_code",
           "temperature_2m_max",
@@ -51,7 +70,7 @@ def scarica_modello(modello, con_barica=False):
       r.raise_for_status()
       return r.json()
     except requests.exceptions.RequestException as e:
-      print(f"Modello {modello} - tentativo {i + 1}/4 fallito ({e})")
+      print(f"Modello {modello} ({lat},{lon}) - tentativo {i + 1}/4 fallito ({e})")
       if i == 3:
         raise
       time.sleep(5)
@@ -91,7 +110,7 @@ def info_meteo(codice):
   return "🌤️", "Variabile"
 
 
-def genera_scheda_sinottica(res_ecmwf, res_gfs, res_icon):
+def genera_scheda_sinottica(loc, res_ecmwf, res_gfs, res_icon):
   """Chiama Gemini API con 3 tentativi per generare analisi tecnica e riassunto pratico."""
   api_key = os.environ.get("GEMINI_API_KEY")
   if not api_key:
@@ -116,9 +135,9 @@ def genera_scheda_sinottica(res_ecmwf, res_gfs, res_icon):
 
     righe_dati.append(
         f"- {dt_str}: "
-        f"ECMWF {d_e['temperature_2m_min'][idx]}°/{d_e['temperature_2m_max'][idx]}° (pioggia {d_e['precipitation_sum'][idx]}mm), "
-        f"GFS {d_g['temperature_2m_min'][idx]}°/{d_g['temperature_2m_max'][idx]}° (pioggia {d_g['precipitation_sum'][idx]}mm), "
-        f"ICON {d_i['temperature_2m_min'][idx]}°/{d_i['temperature_2m_max'][idx]}° (pioggia {d_i['precipitation_sum'][idx]}mm)"
+        f"ECMWF {d_e['temperature_2m_min'][idx]}°/{d_e['temperature_2m_max'][idx]}° (precip. {d_e['precipitation_sum'][idx]}mm), "
+        f"GFS {d_g['temperature_2m_min'][idx]}°/{d_g['temperature_2m_max'][idx]}° (precip. {d_g['precipitation_sum'][idx]}mm), "
+        f"ICON {d_i['temperature_2m_min'][idx]}°/{d_i['temperature_2m_max'][idx]}° (precip. {d_i['precipitation_sum'][idx]}mm)"
         f"{press_str}"
     )
 
@@ -126,13 +145,13 @@ def genera_scheda_sinottica(res_ecmwf, res_gfs, res_icon):
   ora_agg = datetime.now().strftime("%d/%m %H:%M")
 
   prompt = f"""
-  Sei un meteorologo esperto. Analizza questi dati appena estratti dai modelli ECMWF, GFS e ICON per Scandiano (Emilia-Romagna) nei prossimi 5 giorni:
+  Sei un meteorologo esperto. Analizza questi dati appena estratti dai modelli ECMWF, GFS e ICON per {loc['contesto_ai']} nei prossimi 5 giorni:
 
   {sintesi_numeri}
 
   Scrivi un bollettino conciso, curato e chiaro in italiano strutturato in due brevi paragrafi:
   1. <p style="margin:0 0 8px 0;"><strong>Analisi tecnica:</strong> confronto sintetico tra ECMWF, GFS e ICON (andamento della pressione e del geopotenziale a 500 hPa, tenuta dell'alta pressione vs eventuali saccature o ingressi freddi).</p>
-  2. <p style="margin:0; background:#f8fafc; padding:8px 10px; border-radius:8px;"><strong>In parole povere, che tempo farà?</strong> traduzione pratica giorno per giorno per Scandiano (temperature, nebbie o sole, vento, precipitazioni).</p>
+  2. <p style="margin:0; background:#f8fafc; padding:8px 10px; border-radius:8px;"><strong>In parole povere, che tempo farà?</strong> traduzione pratica giorno per giorno per {loc['nome']} ({loc['focus_ai']}).</p>
 
   Regole RIGIDE:
   - Restituisci SOLO i due tag <p> HTML richiesti, senza ```html o markdown.
@@ -156,196 +175,192 @@ def genera_scheda_sinottica(res_ecmwf, res_gfs, res_icon):
       </div>
       """
     except Exception as e:
-      print(f"Tentativo AI {tentativo + 1}/3 fallito ({e})")
+      print(f"Tentativo AI {loc['nome']} {tentativo + 1}/3 fallito ({e})")
       if tentativo < 2:
         time.sleep(4)
 
-  print("Avviso: generazione commento AI saltata dopo 3 tentativi.")
+  print(f"Avviso: commento AI per {loc['nome']} saltato dopo 3 tentativi.")
   return ""
 
 
-# 1. SCARICA I 3 MODELLI SEPARATAMENTE (barica solo su GFS per velocizzare)
-res_ecmwf = scarica_modello("ecmwf_ifs025", con_barica=False)
-time.sleep(1)
-res_gfs = scarica_modello("gfs_seamless", con_barica=True)
-time.sleep(1)
-res_icon = scarica_modello("icon_seamless", con_barica=False)
+def aggiorna_storico(loc_id, oggi, ieri, d_ecmwf, d_gfs, d_icon, reale_tmax):
+  """Gestisce lo storico separato per ciascuna località."""
+  colonne = [
+      "localita",
+      "data_previsione",
+      "target_data",
+      "ecmwf_tmax",
+      "gfs_tmax",
+      "icon_tmax",
+      "ecmwf_pioggia",
+      "gfs_pioggia",
+      "icon_pioggia",
+      "reale_tmax",
+  ]
+  nuova_riga = {
+      "localita": loc_id,
+      "data_previsione": oggi,
+      "target_data": d_ecmwf["time"][1],
+      "ecmwf_tmax": d_ecmwf["temperature_2m_max"][1],
+      "gfs_tmax": d_gfs["temperature_2m_max"][1],
+      "icon_tmax": d_icon["temperature_2m_max"][1],
+      "ecmwf_pioggia": d_ecmwf["precipitation_sum"][1],
+      "gfs_pioggia": d_gfs["precipitation_sum"][1],
+      "icon_pioggia": d_icon["precipitation_sum"][1],
+      "reale_tmax": None,
+  }
 
-d_ecmwf = res_ecmwf["daily"]
-d_gfs = res_gfs["daily"]
-d_icon = res_icon["daily"]
+  if os.path.exists(STORICO_FILE):
+    df_storico = pd.read_csv(STORICO_FILE)
+    if "localita" not in df_storico.columns:
+      df_storico["localita"] = "scandiano"
+  else:
+    df_storico = pd.DataFrame(columns=colonne)
 
-# Genera la nuova scheda con Gemini
-scheda_sinottica_html = genera_scheda_sinottica(res_ecmwf, res_gfs, res_icon)
+  mask_ieri = (df_storico["localita"] == loc_id) & (df_storico["target_data"] == ieri)
+  if mask_ieri.any():
+    df_storico.loc[mask_ieri, "reale_tmax"] = reale_tmax
 
-# 2. SCARICA DATI REALI DI IERI
-ieri = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
-oggi = datetime.now().strftime("%Y-%m-%d")
+  df_storico = df_storico[~((df_storico["localita"] == loc_id) & (df_storico["data_previsione"] == oggi))]
+  df_storico = pd.concat([df_storico, pd.DataFrame([nuova_riga])], ignore_index=True)
+  df_storico.to_csv(STORICO_FILE, index=False)
 
-params_past = {
-    "latitude": LAT,
-    "longitude": LON,
-    "daily": [
-        "temperature_2m_max",
-        "temperature_2m_min",
-        "precipitation_sum",
-    ],
-    "past_days": 2,
-    "forecast_days": 1,
-    "models": "best_match",
-    "timezone": "Europe/Rome",
-}
-res_p = requests.get(BASE_API, params=params_past, headers=HEADERS, timeout=60).json()
-idx_ieri = res_p["daily"]["time"].index(ieri)
-reale_tmax = res_p["daily"]["temperature_2m_max"][idx_ieri]
-reale_tmin = res_p["daily"]["temperature_2m_min"][idx_ieri]
-reale_pioggia = res_p["daily"]["precipitation_sum"][idx_ieri]
+  verificati = df_storico[(df_storico["localita"] == loc_id)].dropna(subset=["reale_tmax"])
+  if len(verificati) > 0:
+    err_ecmwf = (verificati["ecmwf_tmax"] - verificati["reale_tmax"]).abs().mean()
+    err_gfs = (verificati["gfs_tmax"] - verificati["reale_tmax"]).abs().mean()
+    err_icon = (verificati["icon_tmax"] - verificati["reale_tmax"]).abs().mean()
+    score_ecmwf = max(0, round(100 - (err_ecmwf * 10)))
+    score_gfs = max(0, round(100 - (err_gfs * 10)))
+    score_icon = max(0, round(100 - (err_icon * 10)))
+    return f"""
+      <div class='score-grid'>
+          <div class='score-pill'><strong>ECMWF</strong><span>{score_ecmwf}%</span><small>err. {err_ecmwf:.1f}°C</small></div>
+          <div class='score-pill'><strong>ICON</strong><span>{score_icon}%</span><small>err. {err_icon:.1f}°C</small></div>
+          <div class='score-pill'><strong>GFS</strong><span>{score_gfs}%</span><small>err. {err_gfs:.1f}°C</small></div>
+      </div>
+      """
+  return "<p style='margin:0; color:#475569;'>Raccolta dati avviata oggi per questa località. La pagella comparirà da domani!</p>"
 
-# 3. GESTIONE ARCHIVIO STORICO E PRECISIONE
-nuova_riga = {
-    "data_previsione": oggi,
-    "target_data": d_ecmwf["time"][1],
-    "ecmwf_tmax": d_ecmwf["temperature_2m_max"][1],
-    "gfs_tmax": d_gfs["temperature_2m_max"][1],
-    "icon_tmax": d_icon["temperature_2m_max"][1],
-    "ecmwf_pioggia": d_ecmwf["precipitation_sum"][1],
-    "gfs_pioggia": d_gfs["precipitation_sum"][1],
-    "icon_pioggia": d_icon["precipitation_sum"][1],
-    "reale_tmax": None,
-}
 
-if os.path.exists(STORICO_FILE):
-  df_storico = pd.read_csv(STORICO_FILE)
-else:
-  df_storico = pd.DataFrame(columns=nuova_riga.keys())
+def genera_pagina(loc):
+  print(f"--- Elaborazione {loc['nome']} ---")
+  lat, lon = loc["lat"], loc["lon"]
 
-if ieri in df_storico["target_data"].values:
-  df_storico.loc[df_storico["target_data"] == ieri, "reale_tmax"] = reale_tmax
+  res_ecmwf = scarica_modello(lat, lon, "ecmwf_ifs025", con_barica=False)
+  time.sleep(1)
+  res_gfs = scarica_modello(lat, lon, "gfs_seamless", con_barica=True)
+  time.sleep(1)
+  res_icon = scarica_modello(lat, lon, "icon_seamless", con_barica=False)
 
-df_storico = df_storico[df_storico["data_previsione"] != oggi]
-df_storico = pd.concat(
-    [df_storico, pd.DataFrame([nuova_riga])], ignore_index=True
-)
-df_storico.to_csv(STORICO_FILE, index=False)
+  d_ecmwf = res_ecmwf["daily"]
+  d_gfs = res_gfs["daily"]
+  d_icon = res_icon["daily"]
 
-verificati = df_storico.dropna(subset=["reale_tmax"])
-if len(verificati) > 0:
-  err_ecmwf = (verificati["ecmwf_tmax"] - verificati["reale_tmax"]).abs().mean()
-  err_gfs = (verificati["gfs_tmax"] - verificati["reale_tmax"]).abs().mean()
-  err_icon = (verificati["icon_tmax"] - verificati["reale_tmax"]).abs().mean()
-  score_ecmwf = max(0, round(100 - (err_ecmwf * 10)))
-  score_gfs = max(0, round(100 - (err_gfs * 10)))
-  score_icon = max(0, round(100 - (err_icon * 10)))
-  testo_classifica = f"""
-    <div class='score-grid'>
-        <div class='score-pill'><strong>ECMWF</strong><span>{score_ecmwf}%</span><small>err. {err_ecmwf:.1f}°C</small></div>
-        <div class='score-pill'><strong>ICON</strong><span>{score_icon}%</span><small>err. {err_icon:.1f}°C</small></div>
-        <div class='score-pill'><strong>GFS</strong><span>{score_gfs}%</span><small>err. {err_gfs:.1f}°C</small></div>
-    </div>
-    """
-else:
-  testo_classifica = "<p style='margin:0; color:#475569;'>Raccolta dati avviata oggi. La pagella comparirà da domani!</p>"
+  scheda_sinottica_html = genera_scheda_sinottica(loc, res_ecmwf, res_gfs, res_icon)
 
-# 4. AFFIDABILITÀ ODIERNA
-tmax_oggi = [
-    d_ecmwf["temperature_2m_max"][0],
-    d_gfs["temperature_2m_max"][0],
-    d_icon["temperature_2m_max"][0],
-]
-tmin_oggi = [
-    d_ecmwf["temperature_2m_min"][0],
-    d_gfs["temperature_2m_min"][0],
-    d_icon["temperature_2m_min"][0],
-]
-spread = max(tmax_oggi) - min(tmax_oggi)
+  ieri = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+  oggi = datetime.now().strftime("%Y-%m-%d")
 
-if spread <= 1.2:
-  aff_testo = "🟢 Alta affidabilità (Modelli concordi)"
-  aff_bg = "rgba(34, 197, 94, 0.25)"
-elif spread <= 2.5:
-  aff_testo = "🟡 Media affidabilità (Leggere differenze)"
-  aff_bg = "rgba(234, 179, 8, 0.3)"
-else:
-  aff_testo = "🔴 Bassa affidabilità (Modelli distanti)"
-  aff_bg = "rgba(239, 68, 68, 0.3)"
+  params_past = {
+      "latitude": lat,
+      "longitude": lon,
+      "daily": ["temperature_2m_max", "temperature_2m_min", "precipitation_sum"],
+      "past_days": 2,
+      "forecast_days": 1,
+      "models": "best_match",
+      "timezone": "Europe/Rome",
+  }
+  res_p = requests.get(BASE_API, params=params_past, headers=HEADERS, timeout=60).json()
+  idx_ieri = res_p["daily"]["time"].index(ieri)
+  reale_tmax = res_p["daily"]["temperature_2m_max"][idx_ieri]
+  reale_tmin = res_p["daily"]["temperature_2m_min"][idx_ieri]
+  reale_pioggia = res_p["daily"]["precipitation_sum"][idx_ieri]
 
-ore_48 = [t.split("T")[1] for t in res_ecmwf["hourly"]["time"][:48]]
-ecmwf_48 = res_ecmwf["hourly"]["temperature_2m"][:48]
-gfs_48 = res_gfs["hourly"]["temperature_2m"][:48]
-icon_48 = res_icon["hourly"]["temperature_2m"][:48]
+  testo_classifica = aggiorna_storico(loc["id"], oggi, ieri, d_ecmwf, d_gfs, d_icon, reale_tmax)
 
-# Costruzione schede 5 giorni
-cards_giorni = ""
-for i in range(5):
-  titolo_g = formatta_giorno(d_ecmwf["time"][i], i)
-  icona_g, desc_g = info_meteo(d_ecmwf["weather_code"][i])
+  tmax_oggi = [d_ecmwf["temperature_2m_max"][0], d_gfs["temperature_2m_max"][0], d_icon["temperature_2m_max"][0]]
+  tmin_oggi = [d_ecmwf["temperature_2m_min"][0], d_gfs["temperature_2m_min"][0], d_icon["temperature_2m_min"][0]]
+  spread = max(tmax_oggi) - min(tmax_oggi)
 
-  e_min, e_max = (
-      d_ecmwf["temperature_2m_min"][i],
-      d_ecmwf["temperature_2m_max"][i],
-  )
-  g_min, g_max = d_gfs["temperature_2m_min"][i], d_gfs["temperature_2m_max"][i]
-  i_min, i_max = (
-      d_icon["temperature_2m_min"][i],
-      d_icon["temperature_2m_max"][i],
-  )
+  if spread <= 1.2:
+    aff_testo = "🟢 Alta affidabilità (Modelli concordi)"
+    aff_bg = "rgba(34, 197, 94, 0.25)"
+  elif spread <= 2.5:
+    aff_testo = "🟡 Media affidabilità (Leggere differenze)"
+    aff_bg = "rgba(234, 179, 8, 0.3)"
+  else:
+    aff_testo = "🔴 Bassa affidabilità (Modelli distanti)"
+    aff_bg = "rgba(239, 68, 68, 0.3)"
 
-  pioggia_m = round(
-      (
-          d_ecmwf["precipitation_sum"][i]
-          + d_gfs["precipitation_sum"][i]
-          + d_icon["precipitation_sum"][i]
-      )
-      / 3,
-      1,
-  )
-  badge_pioggia = (
-      f"<span class='rain-pill active'>💧 {pioggia_m} mm</span>"
-      if pioggia_m > 0
-      else "<span class='rain-pill'>Asciutto</span>"
-  )
+  ore_48 = [t.split("T")[1] for t in res_ecmwf["hourly"]["time"][:48]]
+  ecmwf_48 = res_ecmwf["hourly"]["temperature_2m"][:48]
+  gfs_48 = res_gfs["hourly"]["temperature_2m"][:48]
+  icon_48 = res_icon["hourly"]["temperature_2m"][:48]
 
-  cards_giorni += f"""
-    <div class="day-row">
-        <div class="day-left">
-            <div class="day-icon">{icona_g}</div>
-            <div>
-                <div class="day-name">{titolo_g}</div>
-                <div class="day-desc">{desc_g} • {badge_pioggia}</div>
-            </div>
-        </div>
-        <div class="day-models">
-            <div class="mod-box"><span class="mod-lbl">ECMWF</span><span class="t-min">{e_min}°</span> / <span class="t-max">{e_max}°</span></div>
-            <div class="mod-box"><span class="mod-lbl">GFS</span><span class="t-min">{g_min}°</span> / <span class="t-max">{g_max}°</span></div>
-            <div class="mod-box"><span class="mod-lbl">ICON</span><span class="t-min">{i_min}°</span> / <span class="t-max">{i_max}°</span></div>
-        </div>
-    </div>
-    """
+  cards_giorni = ""
+  for i in range(5):
+    titolo_g = formatta_giorno(d_ecmwf["time"][i], i)
+    icona_g, desc_g = info_meteo(d_ecmwf["weather_code"][i])
+    e_min, e_max = d_ecmwf["temperature_2m_min"][i], d_ecmwf["temperature_2m_max"][i]
+    g_min, g_max = d_gfs["temperature_2m_min"][i], d_gfs["temperature_2m_max"][i]
+    i_min, i_max = d_icon["temperature_2m_min"][i], d_icon["temperature_2m_max"][i]
 
-svg_ns = "http://" + "www.w3.org" + "/2000/svg"
-chart_js_url = "https://" + "cdn.jsdelivr.net" + "/npm/chart.js"
-icona_app_svg = f"data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231e3a8a'/%3E%3Ccircle cx='70' cy='72' r='30' fill='%23facc15'/%3E%3Cpath d='M125 125H62c-15 0-27-11-27-26 0-13 10-24 23-26 5-16 20-27 37-27 21 0 38 17 38 38 0 2 0 4-1 6 11 3 19 13 19 25 0 14-12 26-26 26z' fill='%23ffffff'/%3E%3C/svg%3E"
+    pioggia_m = round((d_ecmwf["precipitation_sum"][i] + d_gfs["precipitation_sum"][i] + d_icon["precipitation_sum"][i]) / 3, 1)
+    badge_pioggia = f"<span class='rain-pill active'>💧 {pioggia_m} mm</span>" if pioggia_m > 0 else "<span class='rain-pill'>Asciutto</span>"
 
-# 5. GENERAZIONE PAGINA WEB (index.html)
-html_content = f"""<!DOCTYPE html>
+    cards_giorni += f"""
+      <div class="day-row">
+          <div class="day-left">
+              <div class="day-icon">{icona_g}</div>
+              <div>
+                  <div class="day-name">{titolo_g}</div>
+                  <div class="day-desc">{desc_g} • {badge_pioggia}</div>
+              </div>
+          </div>
+          <div class="day-models">
+              <div class="mod-box"><span class="mod-lbl">ECMWF</span><span class="t-min">{e_min}°</span> / <span class="t-max">{e_max}°</span></div>
+              <div class="mod-box"><span class="mod-lbl">GFS</span><span class="t-min">{g_min}°</span> / <span class="t-max">{g_max}°</span></div>
+              <div class="mod-box"><span class="mod-lbl">ICON</span><span class="t-min">{i_min}°</span> / <span class="t-max">{i_max}°</span></div>
+          </div>
+      </div>
+      """
+
+  # Barra di navigazione tra le pagine
+  nav_html = "<div class='nav-bar'>"
+  for item in LOCALITA:
+    attiva = "active" if item["id"] == loc["id"] else ""
+    nav_html += f"<a href='{item['file_html']}' class='nav-tab {attiva}'>{item['icona_titolo']} {item['nome']}</a>"
+  nav_html += "</div>"
+
+  svg_ns = "http://" + "www.w3.org" + "/2000/svg"
+  chart_js_url = "https://" + "cdn.jsdelivr.net" + "/npm/chart.js"
+  icona_app_svg = f"data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231e3a8a'/%3E%3Ccircle cx='70' cy='72' r='30' fill='%23facc15'/%3E%3Cpath d='M125 125H62c-15 0-27-11-27-26 0-13 10-24 23-26 5-16 20-27 37-27 21 0 38 17 38 38 0 2 0 4-1 6 11 3 19 13 19 25 0 14-12 26-26 26z' fill='%23ffffff'/%3E%3C/svg%3E"
+
+  html_content = f"""<!DOCTYPE html>
 <html lang="it">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Meteo Scandiano">
+    <meta name="apple-mobile-web-app-title" content="Meteo Zona">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#1e3a8a">
     <link rel="apple-touch-icon" href="{icona_app_svg}">
     <link rel="icon" type="image/svg+xml" href="{icona_app_svg}">
-    <title>Meteo {NOME_ZONA}</title>
+    <title>Meteo {loc['nome']}</title>
     <script src="{chart_js_url}"></script>
     <style>
         * {{ box-sizing: border-box; }}
         body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #eef2f6; color: #1e293b; margin: 0; padding: 12px; padding-top: env(safe-area-inset-top, 12px); }}
         .container {{ max-width: 820px; margin: 0 auto; }}
-        
+
+        /* Barra navigazione località */
+        .nav-bar {{ display: flex; gap: 8px; margin-bottom: 12px; background: #dde4ee; padding: 4px; border-radius: 12px; }}
+        .nav-tab {{ flex: 1; text-align: center; text-decoration: none; padding: 8px 10px; border-radius: 9px; font-size: 0.86rem; font-weight: 700; color: #475569; transition: all 0.2s; }}
+        .nav-tab.active {{ background: #ffffff; color: #1e3a8a; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }}
+
         /* Intestazione Hero compatta */
         .hero {{ background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%); color: white; border-radius: 16px; padding: 14px 18px; margin-bottom: 14px; box-shadow: 0 6px 14px -4px rgba(30, 58, 138, 0.25); }}
         .hero-top {{ display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid rgba(255,255,255,0.15); padding-bottom: 8px; }}
@@ -403,10 +418,12 @@ html_content = f"""<!DOCTYPE html>
 <body>
 <div class="container">
 
+    {nav_html}
+
     <div class="hero">
         <div class="hero-top">
             <div>
-                <h1>📍 {NOME_ZONA} <span class="hero-time">• Modelli {datetime.now().strftime("%d/%m %H:%M")} • <span id="ora-live">aggiornamento...</span></span></h1>
+                <h1>{loc['icona_titolo']} {loc['nome']} <span class="hero-time">• Modelli {datetime.now().strftime("%d/%m %H:%M")} • <span id="ora-live">aggiornamento...</span></span></h1>
             </div>
             <div class="live-badge">● LIVE</div>
         </div>
@@ -447,7 +464,7 @@ html_content = f"""<!DOCTYPE html>
     <div class="card">
         <h2>🏆 CHI CI HA PRESO DI PIÙ? (Storico Zona)</h2>
         <div class="ieri-box">
-            <strong>Consuntivo reale di ieri ({ieri}/{ieri[5:7]}):</strong> Min <span class="t-min">{reale_tmin}°C</span> / Max <span class="t-max">{reale_tmax}°C</span> • Pioggia: <strong>{reale_pioggia} mm</strong>
+            <strong>Consuntivo reale di ieri ({ieri}/{ieri[5:7]}):</strong> Min <span class="t-min">{reale_tmin}°C</span> / Max <span class="t-max">{reale_tmax}°C</span> • Precip.: <strong>{reale_pioggia} mm</strong>
         </div>
         {testo_classifica}
     </div>
@@ -467,7 +484,7 @@ html_content = f"""<!DOCTYPE html>
         return {{ icon: "🌤️", text: "Variabile" }};
     }}
 
-    fetch("{BASE_API}?latitude={LAT}&longitude={LON}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m&forecast_days=2&timezone=Europe%2FRome")
+    fetch("{BASE_API}?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m&forecast_days=2&timezone=Europe%2FRome")
         .then(r => r.json())
         .then(data => {{
             const cur = data.current;
@@ -525,6 +542,11 @@ html_content = f"""<!DOCTYPE html>
 </html>
 """
 
-with open("index.html", "w", encoding="utf-8") as f:
-  f.write(html_content)
-print("Dashboard Web App aggiornata con successo!")
+  with open(loc["file_html"], "w", encoding="utf-8") as f:
+    f.write(html_content)
+  print(f"Pagina {loc['file_html']} ({loc['nome']}) aggiornata con successo!")
+
+
+for loc in LOCALITA:
+  genera_pagina(loc)
+  time.sleep(2)
