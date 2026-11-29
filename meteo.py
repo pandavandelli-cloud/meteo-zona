@@ -11,7 +11,7 @@ NOME_ZONA = "Scandiano & Zona"
 LAT = 44.598
 LON = 10.695
 STORICO_FILE = "storico_meteo.csv"
-PROTO = "https"
+BASE_API = "https://" + "api.open-meteo.com" + "/v1/forecast"
 
 GIORNI_SETTIMANA = [
     "Lunedì",
@@ -26,7 +26,6 @@ GIORNI_SETTIMANA = [
 
 def scarica_modello(modello):
   """Scarica un singolo modello alla volta (molto più veloce e stabile)."""
-  url = f"{PROTO}://api.open-meteo.com/v1/forecast"
   params = {
       "latitude": LAT,
       "longitude": LON,
@@ -43,7 +42,7 @@ def scarica_modello(modello):
   }
   for i in range(3):
     try:
-      r = requests.get(url, params=params, timeout=25)
+      r = requests.get(BASE_API, params=params, timeout=25)
       r.raise_for_status()
       return r.json()
     except requests.exceptions.RequestException as e:
@@ -180,7 +179,6 @@ scheda_sinottica_html = genera_scheda_sinottica(res_ecmwf, res_gfs, res_icon)
 ieri = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
 oggi = datetime.now().strftime("%Y-%m-%d")
 
-url_past = f"{PROTO}://[api.open-meteo.com/v1/forecast](https://api.open-meteo.com/v1/forecast)"
 params_past = {
     "latitude": LAT,
     "longitude": LON,
@@ -194,7 +192,7 @@ params_past = {
     "models": "best_match",
     "timezone": "Europe/Rome",
 }
-res_p = requests.get(url_past, params=params_past, timeout=25).json()
+res_p = requests.get(BASE_API, params=params_past, timeout=25).json()
 idx_ieri = res_p["daily"]["time"].index(ieri)
 reale_tmax = res_p["daily"]["temperature_2m_max"][idx_ieri]
 reale_tmin = res_p["daily"]["temperature_2m_min"][idx_ieri]
@@ -321,7 +319,9 @@ for i in range(5):
     </div>
     """
 
-icona_app_svg = f"data:image/svg+xml,%3Csvg xmlns='{PROTO}://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231e3a8a'/%3E%3Ccircle cx='70' cy='72' r='30' fill='%23facc15'/%3E%3Cpath d='M125 125H62c-15 0-27-11-27-26 0-13 10-24 23-26 5-16 20-27 37-27 21 0 38 17 38 38 0 2 0 4-1 6 11 3 19 13 19 25 0 14-12 26-26 26z' fill='%23ffffff'/%3E%3C/svg%3E"
+svg_ns = "http://" + "www.w3.org" + "/2000/svg"
+chart_js_url = "https://" + "cdn.jsdelivr.net" + "/npm/chart.js"
+icona_app_svg = f"data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231e3a8a'/%3E%3Ccircle cx='70' cy='72' r='30' fill='%23facc15'/%3E%3Cpath d='M125 125H62c-15 0-27-11-27-26 0-13 10-24 23-26 5-16 20-27 37-27 21 0 38 17 38 38 0 2 0 4-1 6 11 3 19 13 19 25 0 14-12 26-26 26z' fill='%23ffffff'/%3E%3C/svg%3E"
 
 # 5. GENERAZIONE PAGINA WEB (index.html)
 html_content = f"""<!DOCTYPE html>
@@ -337,7 +337,7 @@ html_content = f"""<!DOCTYPE html>
     <link rel="apple-touch-icon" href="{icona_app_svg}">
     <link rel="icon" type="image/svg+xml" href="{icona_app_svg}">
     <title>Meteo {NOME_ZONA}</title>
-    <script src="{PROTO}://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="{chart_js_url}"></script>
     <style>
         * {{ box-sizing: border-box; }}
         body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #eef2f6; color: #1e293b; margin: 0; padding: 12px; padding-top: env(safe-area-inset-top, 12px); }}
@@ -464,7 +464,7 @@ html_content = f"""<!DOCTYPE html>
         return {{ icon: "🌤️", text: "Variabile" }};
     }}
 
-    fetch("{PROTO}://[api.open-meteo.com/v1/forecast?latitude=](https://api.open-meteo.com/v1/forecast?latitude=){LAT}&longitude={LON}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m&forecast_days=2&timezone=Europe%2FRome")
+    fetch("{BASE_API}?latitude={LAT}&longitude={LON}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m&forecast_days=2&timezone=Europe%2FRome")
         .then(r => r.json())
         .then(data => {{
             const cur = data.current;
