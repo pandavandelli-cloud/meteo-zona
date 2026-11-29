@@ -100,7 +100,6 @@ def genera_scheda_sinottica(res_ecmwf, res_gfs, res_icon):
     dt_str = d_e["time"][idx]
     h_start, h_end = idx * 24, (idx + 1) * 24
 
-    # Estrae pressione media al suolo e geopotenziale medio a 500 hPa del giorno
     p_e = [x for x in res_ecmwf["hourly"]["pressure_msl"][h_start:h_end] if x is not None]
     p_g = [x for x in res_gfs["hourly"]["pressure_msl"][h_start:h_end] if x is not None]
     z_e = [x for x in res_ecmwf["hourly"]["geopotential_height_500hPa"][h_start:h_end] if x is not None]
@@ -140,7 +139,7 @@ def genera_scheda_sinottica(res_ecmwf, res_gfs, res_icon):
   try:
     client = genai.Client(api_key=api_key)
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.8-flash",
         contents=prompt,
     )
     testo_html = response.text.replace("```html", "").replace("```", "").strip()
