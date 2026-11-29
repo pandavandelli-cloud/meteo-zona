@@ -12,6 +12,7 @@ LAT = 44.598
 LON = 10.695
 STORICO_FILE = "storico_meteo.csv"
 BASE_API = "https://" + "api.open-meteo.com" + "/v1/forecast"
+HEADERS = {"User-Agent": "MeteoScandianoApp/1.0"}
 
 GIORNI_SETTIMANA = [
     "Lunedì",
@@ -24,8 +25,12 @@ GIORNI_SETTIMANA = [
 ]
 
 
-def scarica_modello(modello):
-  """Scarica un singolo modello alla volta (molto più veloce e stabile)."""
+def scarica_modello(modello, con_barica=False):
+  """Scarica un singolo modello alla volta con timeout ampio e retry."""
+  campi_orari = ["temperature_2m"]
+  if con_barica:
+    campi_orari.extend(["pressure_msl", "geopotential_height_500hPa"])
+
   params = {
       "latitude": LAT,
       "longitude": LON,
@@ -35,21 +40,21 @@ def scarica_modello(modello):
           "temperature_2m_min",
           "precipitation_sum",
       ],
-      "hourly": ["temperature_2m", "pressure_msl", "geopotential_height_500hPa"],
+      "hourly": campi_orari,
       "models": modello,
       "timezone": "Europe/Rome",
       "forecast_days": 5,
   }
-  for i in range(3):
+  for i in range(4):
     try:
-      r = requests.get(BASE_API, params=params, timeout=25)
+      r = requests.get(BASE_API, params=params, headers=HEADERS, timeout=60)
       r.raise_for_status()
       return r.json()
     except requests.exceptions.RequestException as e:
-      print(f"Modello {modello} - tentativo {i + 1}/3 fallito ({e})")
-      if i == 2:
+      print(f"Modello {modello} - tentativo {i + 1}/4 fallito ({e})")
+      if i == 3:
         raise
-      time.sleep(3)
+      time.sleep(5)
 
 
 def formatta_giorno(data_str, indice):
@@ -100,16 +105,14 @@ def genera_scheda_sinottica(res_ecmwf, res_gfs, res_icon):
     dt_str = d_e["time"][idx]
     h_start, h_end = idx * 24, (idx + 1) * 24
 
-    p_e = [x for x in res_ecmwf["hourly"]["pressure_msl"][h_start:h_end] if x is not None]
-    p_g = [x for x in res_gfs["hourly"]["pressure_msl"][h_start:h_end] if x is not None]
-    z_e = [x for x in res_ecmwf["hourly"]["geopotential_height_500hPa"][h_start:h_end] if x is not None]
-    z_g = [x for x in res_gfs["hourly"]["geopotential_height_500hPa"][h_start:h_end] if x is not None]
+    p_g = [x for x in res_gfs["hourly"].get("pressure_msl", [])[h_start:h_end] if x is not None]
+    z_g = [x for x in res_gfs["hourly"].get("geopotential_height_500hPa", [])[h_start:h_end] if x is not None]
 
     press_str = ""
-    if p_e and p_g:
-      press_str += f" | Pressione suolo: ECMWF {round(sum(p_e)/len(p_e))} hPa, GFS {round(sum(p_g)/len(p_g))} hPa"
-    if z_e and z_g:
-      press_str += f" | Z500: ECMWF {round(sum(z_e)/len(z_e))} m, GFS {round(sum(z_g)/len(z_g))} m"
+    if p_g:
+      press_str += f" | Pressione suolo: {round(sum(p_g)/len(p_g))} hPa"
+    if z_g:
+      press_str += f" | Z500: {round(sum(z_g)/len(z_g))} m"
 
     righe_dati.append(
         f"- {dt_str}: "
@@ -161,12 +164,12 @@ def genera_scheda_sinottica(res_ecmwf, res_gfs, res_icon):
   return ""
 
 
-# 1. SCARICA I 3 MODELLI SEPARATAMENTE (evita blocchi del server)
-res_ecmwf = scarica_modello("ecmwf_ifs025")
+# 1. SCARICA I 3 MODELLI SEPARATAMENTE (barica solo su GFS per velocizzare)
+res_ecmwf = scarica_modello("ecmwf_ifs025", con_barica=False)
 time.sleep(1)
-res_gfs = scarica_modello("gfs_seamless")
+res_gfs = scarica_modello("gfs_seamless", con_barica=True)
 time.sleep(1)
-res_icon = scarica_modello("icon_seamless")
+res_icon = scarica_modello("icon_seamless", con_barica=False)
 
 d_ecmwf = res_ecmwf["daily"]
 d_gfs = res_gfs["daily"]
@@ -192,7 +195,7 @@ params_past = {
     "models": "best_match",
     "timezone": "Europe/Rome",
 }
-res_p = requests.get(BASE_API, params=params_past, timeout=25).json()
+res_p = requests.get(BASE_API, params=params_past, headers=HEADERS, timeout=60).json()
 idx_ieri = res_p["daily"]["time"].index(ieri)
 reale_tmax = res_p["daily"]["temperature_2m_max"][idx_ieri]
 reale_tmin = res_p["daily"]["temperature_2m_min"][idx_ieri]
