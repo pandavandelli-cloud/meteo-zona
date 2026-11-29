@@ -11,6 +11,7 @@ NOME_ZONA = "Scandiano & Zona"
 LAT = 44.598
 LON = 10.695
 STORICO_FILE = "storico_meteo.csv"
+PROTO = "https"
 
 GIORNI_SETTIMANA = [
     "Lunedì",
@@ -25,7 +26,7 @@ GIORNI_SETTIMANA = [
 
 def scarica_modello(modello):
   """Scarica un singolo modello alla volta (molto più veloce e stabile)."""
-  url = "https://api.open-meteo.com/v1/forecast"
+  url = f"{PROTO}://api.open-meteo.com/v1/forecast"
   params = {
       "latitude": LAT,
       "longitude": LON,
@@ -179,7 +180,7 @@ scheda_sinottica_html = genera_scheda_sinottica(res_ecmwf, res_gfs, res_icon)
 ieri = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
 oggi = datetime.now().strftime("%Y-%m-%d")
 
-url_past = "[https://api.open-meteo.com/v1/forecast](https://api.open-meteo.com/v1/forecast)"
+url_past = f"{PROTO}://[api.open-meteo.com/v1/forecast](https://api.open-meteo.com/v1/forecast)"
 params_past = {
     "latitude": LAT,
     "longitude": LON,
@@ -320,7 +321,7 @@ for i in range(5):
     </div>
     """
 
-icona_app_svg = "data:image/svg+xml,%3Csvg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231e3a8a'/%3E%3Ccircle cx='70' cy='72' r='30' fill='%23facc15'/%3E%3Cpath d='M125 125H62c-15 0-27-11-27-26 0-13 10-24 23-26 5-16 20-27 37-27 21 0 38 17 38 38 0 2 0 4-1 6 11 3 19 13 19 25 0 14-12 26-26 26z' fill='%23ffffff'/%3E%3C/svg%3E"
+icona_app_svg = f"data:image/svg+xml,%3Csvg xmlns='{PROTO}://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231e3a8a'/%3E%3Ccircle cx='70' cy='72' r='30' fill='%23facc15'/%3E%3Cpath d='M125 125H62c-15 0-27-11-27-26 0-13 10-24 23-26 5-16 20-27 37-27 21 0 38 17 38 38 0 2 0 4-1 6 11 3 19 13 19 25 0 14-12 26-26 26z' fill='%23ffffff'/%3E%3C/svg%3E"
 
 # 5. GENERAZIONE PAGINA WEB (index.html)
 html_content = f"""<!DOCTYPE html>
@@ -336,7 +337,7 @@ html_content = f"""<!DOCTYPE html>
     <link rel="apple-touch-icon" href="{icona_app_svg}">
     <link rel="icon" type="image/svg+xml" href="{icona_app_svg}">
     <title>Meteo {NOME_ZONA}</title>
-    <script src="[https://cdn.jsdelivr.net/npm/chart.js](https://cdn.jsdelivr.net/npm/chart.js)"></script>
+    <script src="{PROTO}://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         * {{ box-sizing: border-box; }}
         body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #eef2f6; color: #1e293b; margin: 0; padding: 12px; padding-top: env(safe-area-inset-top, 12px); }}
@@ -463,7 +464,7 @@ html_content = f"""<!DOCTYPE html>
         return {{ icon: "🌤️", text: "Variabile" }};
     }}
 
-    fetch("[https://api.open-meteo.com/v1/forecast?latitude=](https://api.open-meteo.com/v1/forecast?latitude=){LAT}&longitude={LON}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m&forecast_days=2&timezone=Europe%2FRome")
+    fetch("{PROTO}://[api.open-meteo.com/v1/forecast?latitude=](https://api.open-meteo.com/v1/forecast?latitude=){LAT}&longitude={LON}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m&forecast_days=2&timezone=Europe%2FRome")
         .then(r => r.json())
         .then(data => {{
             const cur = data.current;
