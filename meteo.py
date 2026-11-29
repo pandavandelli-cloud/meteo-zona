@@ -4,6 +4,7 @@ import os
 import time
 import pandas as pd
 import requests
+from google import genai
 
 # --- CONFIGURAZIONE ZONA ---
 NOME_ZONA = "Scandiano & Zona"
@@ -34,7 +35,7 @@ def scarica_modello(modello):
           "temperature_2m_min",
           "precipitation_sum",
       ],
-      "hourly": ["temperature_2m"],
+      "hourly": ["temperature_2m", "pressure_msl", "geopotential_height_500hPa"],
       "models": modello,
       "timezone": "Europe/Rome",
       "forecast_days": 5,
@@ -85,6 +86,77 @@ def info_meteo(codice):
   return "🌤️", "Variabile"
 
 
+def genera_scheda_sinottica(res_ecmwf, res_gfs, res_icon):
+  """Chiama Gemini API per generare l'analisi tecnica e il riassunto pratico."""
+  api_key = os.environ.get("GEMINI_API_KEY")
+  if not api_key:
+    print("Avviso: GEMINI_API_KEY non trovata, salto scheda AI.")
+    return ""
+
+  d_e, d_g, d_i = res_ecmwf["daily"], res_gfs["daily"], res_icon["daily"]
+  righe_dati = []
+
+  for idx in range(5):
+    dt_str = d_e["time"][idx]
+    h_start, h_end = idx * 24, (idx + 1) * 24
+
+    # Estrae pressione media al suolo e geopotenziale medio a 500 hPa del giorno
+    p_e = [x for x in res_ecmwf["hourly"]["pressure_msl"][h_start:h_end] if x is not None]
+    p_g = [x for x in res_gfs["hourly"]["pressure_msl"][h_start:h_end] if x is not None]
+    z_e = [x for x in res_ecmwf["hourly"]["geopotential_height_500hPa"][h_start:h_end] if x is not None]
+    z_g = [x for x in res_gfs["hourly"]["geopotential_height_500hPa"][h_start:h_end] if x is not None]
+
+    press_str = ""
+    if p_e and p_g:
+      press_str += f" | Pressione suolo: ECMWF {round(sum(p_e)/len(p_e))} hPa, GFS {round(sum(p_g)/len(p_g))} hPa"
+    if z_e and z_g:
+      press_str += f" | Z500: ECMWF {round(sum(z_e)/len(z_e))} m, GFS {round(sum(z_g)/len(z_g))} m"
+
+    righe_dati.append(
+        f"- {dt_str}: "
+        f"ECMWF {d_e['temperature_2m_min'][idx]}°/{d_e['temperature_2m_max'][idx]}° (pioggia {d_e['precipitation_sum'][idx]}mm), "
+        f"GFS {d_g['temperature_2m_min'][idx]}°/{d_g['temperature_2m_max'][idx]}° (pioggia {d_g['precipitation_sum'][idx]}mm), "
+        f"ICON {d_i['temperature_2m_min'][idx]}°/{d_i['temperature_2m_max'][idx]}° (pioggia {d_i['precipitation_sum'][idx]}mm)"
+        f"{press_str}"
+    )
+
+  sintesi_numeri = "\n".join(righe_dati)
+  ora_agg = datetime.now().strftime("%d/%m %H:%M")
+
+  prompt = f"""
+  Sei un meteorologo esperto. Analizza questi dati appena estratti dai modelli ECMWF, GFS e ICON per Scandiano (Emilia-Romagna) nei prossimi 5 giorni:
+
+  {sintesi_numeri}
+
+  Scrivi un bollettino conciso, curato e chiaro in italiano strutturato in due brevi paragrafi:
+  1. <p style="margin:0 0 8px 0;"><strong>Analisi tecnica:</strong> confronto sintetico tra ECMWF, GFS e ICON (andamento della pressione e del geopotenziale a 500 hPa, tenuta dell'alta pressione vs eventuali saccature o ingressi freddi).</p>
+  2. <p style="margin:0; background:#f8fafc; padding:8px 10px; border-radius:8px;"><strong>In parole povere, che tempo farà?</strong> traduzione pratica giorno per giorno per Scandiano (temperature, nebbie o sole, vento, precipitazioni).</p>
+
+  Regole RIGIDE:
+  - Restituisci SOLO i due tag <p> HTML richiesti, senza ```html o markdown.
+  - Massimo 115 parole totali.
+  """
+
+  try:
+    client = genai.Client(api_key=api_key)
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=prompt,
+    )
+    testo_html = response.text.replace("```html", "").replace("```", "").strip()
+    return f"""
+    <div class="card" style="border-left: 4px solid #1e3a8a;">
+        <h2>🧭 ANALISI SINOTTICA & TENDENZA <span style="font-size:0.75rem; font-weight:normal; color:#64748b;">Agg. {ora_agg}</span></h2>
+        <div style="font-size: 0.85rem; line-height: 1.5; color: #334155;">
+            {testo_html}
+        </div>
+    </div>
+    """
+  except Exception as e:
+    print(f"Avviso: generazione commento AI saltata ({e})")
+    return ""
+
+
 # 1. SCARICA I 3 MODELLI SEPARATAMENTE (evita blocchi del server)
 res_ecmwf = scarica_modello("ecmwf_ifs025")
 time.sleep(1)
@@ -96,11 +168,14 @@ d_ecmwf = res_ecmwf["daily"]
 d_gfs = res_gfs["daily"]
 d_icon = res_icon["daily"]
 
+# Genera la nuova scheda con Gemini
+scheda_sinottica_html = genera_scheda_sinottica(res_ecmwf, res_gfs, res_icon)
+
 # 2. SCARICA DATI REALI DI IERI
 ieri = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
 oggi = datetime.now().strftime("%Y-%m-%d")
 
-url_past = "https://api.open-meteo.com/v1/forecast"
+url_past = "[https://api.open-meteo.com/v1/forecast](https://api.open-meteo.com/v1/forecast)"
 params_past = {
     "latitude": LAT,
     "longitude": LON,
@@ -241,7 +316,7 @@ for i in range(5):
     </div>
     """
 
-icona_app_svg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231e3a8a'/%3E%3Ccircle cx='70' cy='72' r='30' fill='%23facc15'/%3E%3Cpath d='M125 125H62c-15 0-27-11-27-26 0-13 10-24 23-26 5-16 20-27 37-27 21 0 38 17 38 38 0 2 0 4-1 6 11 3 19 13 19 25 0 14-12 26-26 26z' fill='%23ffffff'/%3E%3C/svg%3E"
+icona_app_svg = "data:image/svg+xml,%3Csvg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231e3a8a'/%3E%3Ccircle cx='70' cy='72' r='30' fill='%23facc15'/%3E%3Cpath d='M125 125H62c-15 0-27-11-27-26 0-13 10-24 23-26 5-16 20-27 37-27 21 0 38 17 38 38 0 2 0 4-1 6 11 3 19 13 19 25 0 14-12 26-26 26z' fill='%23ffffff'/%3E%3C/svg%3E"
 
 # 5. GENERAZIONE PAGINA WEB (index.html)
 html_content = f"""<!DOCTYPE html>
@@ -257,7 +332,7 @@ html_content = f"""<!DOCTYPE html>
     <link rel="apple-touch-icon" href="{icona_app_svg}">
     <link rel="icon" type="image/svg+xml" href="{icona_app_svg}">
     <title>Meteo {NOME_ZONA}</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="[https://cdn.jsdelivr.net/npm/chart.js](https://cdn.jsdelivr.net/npm/chart.js)"></script>
     <style>
         * {{ box-sizing: border-box; }}
         body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #eef2f6; color: #1e293b; margin: 0; padding: 12px; padding-top: env(safe-area-inset-top, 12px); }}
@@ -342,6 +417,8 @@ html_content = f"""<!DOCTYPE html>
         </div>
     </div>
 
+    {scheda_sinottica_html}
+
     <div class="card">
         <h2>⏱️ PROSSIME 24 ORE <span style="font-size:0.75rem; font-weight:normal; color:#64748b;">(scorri →)</span></h2>
         <div class="hourly-scroll" id="fascia-oraria">
@@ -362,7 +439,7 @@ html_content = f"""<!DOCTYPE html>
     <div class="card">
         <h2>🏆 CHI CI HA PRESO DI PIÙ? (Storico Zona)</h2>
         <div class="ieri-box">
-            <strong>Consuntivo reale di ieri ({ieri[8:10]}/{ieri[5:7]}):</strong> Min <span class="t-min">{reale_tmin}°C</span> / Max <span class="t-max">{reale_tmax}°C</span> • Pioggia: <strong>{reale_pioggia} mm</strong>
+            <strong>Consuntivo reale di ieri ({ieri}/{ieri[5:7]}):</strong> Min <span class="t-min">{reale_tmin}°C</span> / Max <span class="t-max">{reale_tmax}°C</span> • Pioggia: <strong>{reale_pioggia} mm</strong>
         </div>
         {testo_classifica}
     </div>
@@ -382,7 +459,7 @@ html_content = f"""<!DOCTYPE html>
         return {{ icon: "🌤️", text: "Variabile" }};
     }}
 
-    fetch("https://api.open-meteo.com/v1/forecast?latitude={LAT}&longitude={LON}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m&forecast_days=2&timezone=Europe%2FRome")
+    fetch("[https://api.open-meteo.com/v1/forecast?latitude=](https://api.open-meteo.com/v1/forecast?latitude=){LAT}&longitude={LON}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m&forecast_days=2&timezone=Europe%2FRome")
         .then(r => r.json())
         .then(data => {{
             const cur = data.current;
