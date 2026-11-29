@@ -3,6 +3,7 @@ name: Aggiornamento Meteo Quotidiano
 on:
   schedule:
     - cron: '30 7 * * *' # Gira alle 07:30 UTC (08:30 ora solare / 09:30 ora legale)
+    - cron: '30 20 * * *' # Gira alle 20:30 UTC (21:30 ora solare / 22:30 ora legale)
   workflow_dispatch: # Permette anche di avviarlo a mano con un clic
 
 permissions:
@@ -24,6 +25,8 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Esegui analisi meteo
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python meteo.py
 
       - name: Salva storico e pagina web
