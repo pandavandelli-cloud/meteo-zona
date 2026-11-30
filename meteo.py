@@ -335,6 +335,7 @@ def genera_pagina(loc):
 
   svg_ns = "http://" + "www.w3.org" + "/2000/svg"
   chart_js_url = "https://" + "cdn.jsdelivr.net" + "/npm/chart.js"
+  radar_url = f"[https://www.rainviewer.com/map.html?loc=](https://www.rainviewer.com/map.html?loc=){lat},{lon},8&oFa=0&oC=0&oU=0&oCS=1&oF=0&oAP=1&c=3&o=83&lm=1&layer=radar&sm=1&sn=1"
   icona_app_svg = f"data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231e3a8a'/%3E%3Ccircle cx='70' cy='72' r='30' fill='%23facc15'/%3E%3Cpath d='M125 125H62c-15 0-27-11-27-26 0-13 10-24 23-26 5-16 20-27 37-27 21 0 38 17 38 38 0 2 0 4-1 6 11 3 19 13 19 25 0 14-12 26-26 26z' fill='%23ffffff'/%3E%3C/svg%3E"
 
   html_content = f"""<!DOCTYPE html>
@@ -388,6 +389,9 @@ def genera_pagina(loc):
         .hour-temp {{ font-size: 1rem; font-weight: 800; color: #0f172a; }}
         .hour-rain {{ font-size: 0.7rem; color: #0284c7; font-weight: 600; margin-top: 3px; min-height: 13px; }}
         .hour-wind {{ font-size: 0.68rem; color: #64748b; margin-top: 2px; }}
+
+        /* Radar meteo live */
+        .radar-frame {{ width: 100%; height: 320px; border: 0; border-radius: 12px; display: block; background: #e2e8f0; }}
 
         /* Lista 5 giorni friendly */
         .day-row {{ display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }}
@@ -445,10 +449,15 @@ def genera_pagina(loc):
     {scheda_sinottica_html}
 
     <div class="card">
-        <h2>⏱️ PROSSIME 24 ORE <span style="font-size:0.75rem; font-weight:normal; color:#64748b;">(scorri →)</span></h2>
+        <h2>⏱️ PROSSIME 24 ORE <span style="font-size:0.72rem; font-weight:normal; color:#64748b;">🟢 Asciutto • 🔴 Pioggia</span></h2>
         <div class="hourly-scroll" id="fascia-oraria">
             <div style="padding:10px; color:#64748b; font-size:0.9rem;">Caricamento ore...</div>
         </div>
+    </div>
+
+    <div class="card">
+        <h2>📡 RADAR PRECIPITAZIONI LIVE <span style="font-size:0.72rem; font-weight:normal; color:#64748b;">(animazione ultimi 90 min)</span></h2>
+        <iframe class="radar-frame" src="{radar_url}" loading="lazy" allowfullscreen></iframe>
     </div>
 
     <div class="card">
@@ -500,17 +509,28 @@ def genera_pagina(loc):
             let idxStart = h.time.findIndex(t => t.startsWith(oraAttualeStr));
             if (idxStart === -1) idxStart = 0;
 
+            const codiciPioggia = [51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99];
             let cardsHtml = "";
             for (let i = idxStart; i < Math.min(idxStart + 24, h.time.length); i++) {{
                 const ora = h.time[i].slice(11, 16);
                 const giorno = (i > idxStart && ora === "00:00") ? h.time[i].slice(8, 10) + "/" + h.time[i].slice(5, 7) : ora;
-                const infoH = getMeteoInfo(h.weather_code[i]);
+                const code = h.weather_code[i];
+                const infoH = getMeteoInfo(code);
                 const temp = Math.round(h.temperature_2m[i]) + "°";
-                const pioggia = h.precipitation[i] > 0 ? "💧 " + h.precipitation[i] + "mm" : "";
-                const vento = Math.round(h.wind_speed_10m[i]) + " km/h";
+                const precipVal = h.precipitation[i] || 0;
+                const windVal = Math.round(h.wind_speed_10m[i] || 0);
+                const pioggia = precipVal > 0 ? "💧 " + precipVal + "mm" : "";
+                const vento = windVal + " km/h";
+
+                let stileCard = "";
+                if (precipVal > 0 || codiciPioggia.includes(code)) {{
+                    stileCard = "background:#fee2e2; border-color:#fca5a5;";
+                }} else if ([0, 1, 2, 3].includes(code) && windVal < 28) {{
+                    stileCard = "background:#dcfce7; border-color:#86efac;";
+                }}
 
                 cardsHtml += `
-                <div class="hour-card">
+                <div class="hour-card" style="${{stileCard}}">
                     <div class="hour-time">${{giorno}}</div>
                     <div class="hour-icon">${{infoH.icon}}</div>
                     <div class="hour-temp">${{temp}}</div>
