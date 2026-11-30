@@ -8,7 +8,7 @@ from google import genai
 
 STORICO_FILE = "storico_meteo.csv"
 BASE_API = "https://api.open-meteo.com/v1/forecast"
-HEADERS = {"User-Agent": "MeteoMultiZonaApp/2.4"}
+HEADERS = {"User-Agent": "MeteoMultiZonaApp/2.7"}
 
 LOCALITA = [
     {
@@ -21,8 +21,7 @@ LOCALITA = [
         "ai_loc": "Scandiano (Emilia-Romagna, pedecollina)",
         "ai_focus": "temperature, nebbie o sole, vento, precipitazioni",
         "wc_list": [
-            ("Windy • Webcam Live Scandiano & Reggio", "https://www.windy.com/-Webcams/Italy/Emilia-Romagna/Scandiano/webcams/1453988101?44.598,10.695,10"),
-            ("Windy • Mappa Cam Emilia-Romagna", "https://www.windy.com/webcams/map?44.60,10.70,9"),
+            ("meteoblue • Webcam Scandiano", "https://www.meteoblue.com/it/tempo/webcams/scandiano_italia_3166989"),
         ],
     },
     {
@@ -35,8 +34,7 @@ LOCALITA = [
         "ai_loc": "Lama Mocogno (Appennino Modenese, 840 m)",
         "ai_focus": "temperature, gelate, vento, pioggia o neve",
         "wc_list": [
-            ("Windy • Webcam Live Lama Mocogno & Cimone", "https://www.windy.com/webcams/map?44.31,10.73,10"),
-            ("SkylineWebcams • Appennino Modenese", "https://www.skylinewebcams.com/it/webcam/italia/emilia-romagna/modena.html"),
+            ("meteoblue • Webcam Lama Mocogno", "https://www.meteoblue.com/it/tempo/webcams/lama-mocogno_italia_3175208"),
         ],
     },
 ]
@@ -57,14 +55,14 @@ def scarica_modelli(lat, lon):
     for i in range(4):
         try:
             print(f"Scarico modelli ({lat},{lon}) - tentativo {i+1}/4", flush=True)
-            r = requests.get(BASE_API, params=params, headers=HEADERS, timeout=(10, 25))
+            r = requests.get(BASE_API, params=params, headers=HEADERS, timeout=(15, 30))
             r.raise_for_status()
             return r.json()
         except requests.exceptions.RequestException as e:
             print(f"Errore tentativo {i+1}: {e}", flush=True)
             if i == 3:
                 raise
-            time.sleep(3)
+            time.sleep(4)
 
 
 def giorno_str(data_s, idx):
@@ -197,7 +195,7 @@ def crea_pagina(loc):
             "timezone": "Europe/Rome",
         },
         headers=HEADERS,
-        timeout=(10, 25),
+        timeout=(15, 30),
     ).json()
     idx = rp["daily"]["time"].index(ieri)
     rtmax = rp["daily"]["temperature_2m_max"][idx]
@@ -257,8 +255,8 @@ h2{{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:s
 .ht{{font-size:.75rem;font-weight:700;color:#475569}}.hi{{font-size:1.25rem;margin:3px 0}}.htp{{font-size:.95rem;font-weight:800}}.hrn{{font-size:.68rem;color:#0284c7;font-weight:600;min-height:12px}}.hwd{{font-size:.65rem;color:#64748b}}
 #rmap{{width:100%;height:260px;border-radius:10px;background:#e2e8f0;z-index:1}}.rctrl{{display:flex;justify-content:space-between;align-items:center;margin:8px 0 12px;background:#f8fafc;padding:7px 10px;border-radius:8px;border:1px solid #e2e8f0}}
 .rbtn{{background:#1e3a8a;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:.8rem;font-weight:700;cursor:pointer}}
-.wcg{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}}
-.wc-btn{{display:block;text-decoration:none;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-weight:700;font-size:.86rem;padding:12px;border-radius:10px;text-align:center}}
+.wcg{{display:grid;grid-template-columns:1fr;gap:8px}}
+.wc-btn{{display:block;text-decoration:none;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-weight:700;font-size:.88rem;padding:13px;border-radius:10px;text-align:center}}
 .drow{{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #f1f5f9}}.drow:last-child{{border:0;padding-bottom:0}}
 .dl{{display:flex;align-items:center;gap:6px;min-width:132px}}.dic{{font-size:1.2rem;width:22px;text-align:center}}.dl b{{font-size:.82rem}}.sub{{font-weight:400;color:#64748b;font-size:.74rem}}.dds{{font-size:.7rem;color:#475569;line-height:1.1}}
 .rp{{background:#f1f5f9;color:#64748b;padding:0 4px;border-radius:4px;font-size:.65rem}}.rp.on{{background:#e0f2fe;color:#0369a1;font-weight:600}}
