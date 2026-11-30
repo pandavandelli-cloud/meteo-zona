@@ -29,17 +29,17 @@ LOCALITA = [
         ],
     },
     {
-        "id": "lama_mocogno",
-        "nome": "Lama Mocogno",
+        "id": "ca_masera",
+        "nome": "Ca Masera",
         "icona": "🏔️",
-        "lat": 44.307,
-        "lon": 10.731,
-        "alt": 840,
-        "file": "lama-mocogno.html",
-        "ai_loc": "Lama Mocogno (Appennino Modenese, 840 m)",
-        "ai_focus": "temperature, gelate, vento, pioggia o quota neve",
+        "lat": 44.3125,
+        "lon": 10.7335,
+        "alt": 820,
+        "file": "ca-masera.html",
+        "ai_loc": "Ca Masera - Via Ponte Ercole 12, Lama Mocogno (Appennino Modenese, 820 m)",
+        "ai_focus": "temperature, gelate, inversioni termiche in valle, vento, pioggia o quota neve",
         "wc_list": [
-            ("meteoblue • Webcam Lama Mocogno", "https://www.meteoblue.com/it/tempo/webcams/lama-mocogno_italia_3175208"),
+            ("meteoblue • Webcam Lama Mocogno / Ponte Ercole", "https://www.meteoblue.com/it/tempo/webcams/lama-mocogno_italia_3175208"),
             ("Appennino Modenese • Webcam Live", "https://www.appenninomodenese.net/webcam/"),
         ],
     },
@@ -471,8 +471,10 @@ const windDir=deg=>{{if(deg===null||deg===undefined)return '';const dirs=['N','N
 
 function caricaLive(){{
   document.getElementById('ol').textContent='agg...';
-  fetch("{BASE_API}?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,freezing_level_height&models=ecmwf_ifs025,best_match&forecast_days=2&timezone=Europe%2FRome&_="+Date.now())
-  .then(r=>r.json()).then(d=>{{
+  const ts=Date.now();
+  const uEc="{BASE_API}?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m&models=ecmwf_ifs025&forecast_days=2&timezone=Europe%2FRome&_="+ts;
+  const uZt="{BASE_API}?latitude={lat}&longitude={lon}&hourly=freezing_level_height&forecast_days=2&timezone=Europe%2FRome&_="+ts;
+  Promise.all([fetch(uEc).then(r=>r.json()), fetch(uZt).then(r=>r.json()).catch(()=>null)]).then(([d, dZt])=>{{
     const c=d.current,info=mi(c.weather_code);
     const tpEl=document.getElementById('tp');
     tpEl.textContent=Math.round(c.temperature_2m*10)/10+'°';
@@ -488,15 +490,15 @@ function caricaLive(){{
     const codes=h.weather_code_ecmwf_ifs025||h.weather_code;
     const winds=h.wind_speed_10m_ecmwf_ifs025||h.wind_speed_10m;
     const wdirs=h.wind_direction_10m_ecmwf_ifs025||h.wind_direction_10m;
-    const zts=h.freezing_level_height_best_match||h.freezing_level_height_ecmwf_ifs025||h.freezing_level_height;
+    const zts=(dZt&&dZt.hourly&&dZt.hourly.freezing_level_height)?dZt.hourly.freezing_level_height:[];
     for(let i=s;i<Math.min(s+24,h.time.length);i++){{
       const o=h.time[i].slice(11,16),g=(i>s&&o==='00:00')?h.time[i].slice(8,10)+'/'+h.time[i].slice(5,7):o;
       const cd=codes[i],pr=precs[i]||0,wn=Math.round(winds[i]||0),wd=windDir(wdirs[i]);
-      const zt=(zts&&zts[i]!==null&&zts[i]!==undefined)?Math.round(zts[i]):null;
+      const zt=(zts[i]!==null&&zts[i]!==undefined)?Math.round(zts[i]):null;
       const isSnow=(zt!==null && zt<=locAlt+150 && pr>0);
       const bg=(pr>0||wet.includes(cd))?'background:#fee2e2;border-color:#fca5a5':([0,1,2,3].includes(cd)&&wn<28?'background:#dcfce7;border-color:#86efac':'');
       const rainTxt=pr>0?(isSnow?'❄️':'💧')+pr+'mm':'';
-      const ztTxt=zt!==null?`❄️ 0°:${{zt}}m`:'';
+      const ztTxt=zt!==null?`0°:${{zt}}m`:'';
       out+=`<div class="hc" style="${{bg}}"><div class="ht">${{g}}</div><div class="hi">${{mi(cd)[0]}}</div><div class="htp">${{Math.round(temps[i])}}°</div><div class="hrn">${{rainTxt}}</div><div class="hzt">${{ztTxt}}</div><div class="hwd"><span class="w-arr" style="transform:rotate(${{(wdirs[i]||0)+180}}deg)">↑</span> <b>${{wn}}</b> <small>${{wd}}</small></div></div>`;
     }}
     document.getElementById('ho').innerHTML=out;
