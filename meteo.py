@@ -8,7 +8,7 @@ from google import genai
 
 STORICO_FILE = "storico_meteo.csv"
 BASE_API = "https://api.open-meteo.com/v1/forecast"
-HEADERS = {"User-Agent": "MeteoMultiZonaApp/2.2"}
+HEADERS = {"User-Agent": "MeteoMultiZonaApp/2.3"}
 
 LOCALITA = [
     {
@@ -21,8 +21,8 @@ LOCALITA = [
         "ai_loc": "Scandiano (Emilia-Romagna, pedecollina)",
         "ai_focus": "temperature, nebbie o sole, vento, precipitazioni",
         "wc_list": [
-            ("Tutte le Webcam Reggio Emilia", "https://www.reggioemiliameteo.it/webcam.php"),
-            ("Stazione Meteo Scandiano", "https://www.reggioemiliameteo.it/stazione-scandiano.php"),
+            ("ReggioEmiliaMeteo • Webcam & Stazioni", "https://www.reggioemiliameteo.it/"),
+            ("MeteoSystem • Webcam Emilia-Romagna", "https://www.meteosystem.com/webcam/emilia-romagna/"),
         ],
     },
     {
@@ -35,8 +35,8 @@ LOCALITA = [
         "ai_loc": "Lama Mocogno (Appennino Modenese, 840 m)",
         "ai_focus": "temperature, gelate, vento, pioggia o neve",
         "wc_list": [
-            ("Tutte le Webcam Emilia-Romagna", "https://www.emiliaromagnacams.com/"),
-            ("Webcam Monte Cimone / Crinale", "https://www.emiliaromagnacams.com/modena"),
+            ("MeteoSestola • Webcam Cimone & Frignano", "https://www.meteosestola.it/webcam/"),
+            ("EmiliaRomagnaCams • Dirette Appennino", "https://www.emiliaromagnacams.com/"),
         ],
     },
 ]
