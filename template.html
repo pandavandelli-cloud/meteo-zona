@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Meteo Zona">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#1e3a8a">
+    <link rel="apple-touch-icon" href="__ICONA_APP__">
+    <link rel="icon" type="image/svg+xml" href="__ICONA_APP__">
+    <title>Meteo __NOME_LOC__</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #eef2f6; color: #1e293b; margin: 0; padding: 10px; padding-top: env(safe-area-inset-top, 10px); }
+        .container { max-width: 820px; margin: 0 auto; }
+
+        .nav-bar { display: flex; gap: 6px; margin-bottom: 10px; background: #dde4ee; padding: 3px; border-radius: 10px; }
+        .nav-tab { flex: 1; text-align: center; text-decoration: none; padding: 6px 8px; border-radius: 8px; font-size: 0.84rem; font-weight: 700; color: #475569; transition: all 0.2s; }
+        .nav-tab.active { background: #ffffff; color: #1e3a8a; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+
+        .hero { background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%); color: white; border-radius: 14px; padding: 9px 14px; margin-bottom: 12px; box-shadow: 0 4px 10px -3px rgba(30, 58, 138, 0.25); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+        .hero-left { display: flex; align-items: center; gap: 10px; }
+        .now-icon { font-size: 1.75rem; line-height: 1; }
+        .now-temp { font-size: 1.55rem; font-weight: 800; line-height: 1; }
+        .hero-loc { font-size: 0.88rem; font-weight: 700; line-height: 1.2; }
+        .hero-sub { font-size: 0.72rem; opacity: 0.9; margin-top: 2px; }
+        .hero-right { text-align: right; font-size: 0.75rem; line-height: 1.3; }
+        .aff-pill { display: inline-block; background: __AFF_BG__; padding: 2px 7px; border-radius: 6px; font-weight: 600; font-size: 0.7rem; margin-top: 2px; }
+
+        .card { background: white; border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+        .card h2 { margin: 0 0 10px; font-size: 0.96rem; color: #334155; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+
+        details.accordion { background: white; border-radius: 16px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); overflow: hidden; }
+        details.accordion summary { list-style: none; padding: 13px 16px; font-size: 0.94rem; font-weight: 700; color: #1e3a8a; cursor: pointer; display: flex; align-items: center; justify-content: space-between; user-select: none; }
+        details.accordion summary::-webkit-details-marker { display: none; }
+        details.accordion summary .acc-hint { font-size: 0.72rem; font-weight: 500; color: #64748b; background: #f1f5f9; padding: 3px 9px; border-radius: 99px; }
+        details.accordion[open] summary { border-bottom: 1px solid #f1f5f9; background: #f8fafc; }
+        details.accordion[open] summary .acc-hint { background: #dbeafe; color: #1e40af; }
+        .acc-body { padding: 14px 16px; }
+        .sub-title { font-size: 0.84rem; font-weight: 700; color: #475569; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; }
+
+        .hourly-scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+        .hour-card { min-width: 72px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px 4px; text-align: center; flex-shrink: 0; }
+        .hour-time { font-size: 0.78rem; font-weight: 700; color: #475569; }
+        .hour-icon { font-size: 1.35rem; margin: 4px 0; }
+        .hour-temp { font-size: 1rem; font-weight: 800; color: #0f172a; }
+        .hour-rain { font-size: 0.7rem; color: #0284c7; font-weight: 600; margin-top: 3px; min-height: 13px; }
+        .hour-wind { font-size: 0.68rem; color: #64748b; margin-top: 2px; }
+
+        #radar-map { width: 100%; height: 290px; border-radius: 12px; background: #e2e8f0; z-index: 1; }
+        .radar-ctrl { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; margin-bottom: 16px; background: #f8fafc; padding: 6px 10px; border-radius: 10px; border: 1px solid #e2e8f0; }
+        .radar-btn { background: #1e3a8a; color: white; border: none; border-radius: 7px; padding: 5px 10px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+        .radar-time { font-size: 0.8rem; font-weight: 700; color: #334155; }
+
+        .wc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+        .wc-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; }
+        .wc-label { font-size: 0.78rem; font-weight: 700; color: #334155; padding: 6px 10px; background: #f1f5f9; }
+        .wc-img { width: 100%; height: 175px; object-fit: cover; display: block; }
+        .wc-fallback { height: 95px; align-items: center; justify-content: center; background: #eff6ff; color: #1d4ed8; font-weight: 700; font-size: 0.85rem; padding: 12px; text-align: center; }
+        .wc-box a { text-decoration: none; }
+        .wc-link-btn { display: inline-block; margin-top: 10px; font-size: 0.8rem; font-weight: 600; color: #1d4ed8; text-decoration: none; }
+
+        .day-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+        .day-row:last-child { border-bottom: none; padding-bottom: 0; }
+        .day-left { display: flex; align-items: center; gap: 10px; min-width: 185px; }
+        .day-icon { font-size: 1.8rem; width: 34px; text-align: center; }
+        .day-name { font-weight: 700; font-size: 0.95rem; color: #0f172a; }
+        .sub-date { font-weight: 400; color: #64748b; font-size: 0.82rem; }
+        .day-desc { font-size: 0.8rem; color: #475569; margin-top: 2px; }
+        .rain-pill { background: #f1f5f9; color: #64748b; padding: 2px 6px; border-radius: 6px; font-size: 0.72rem; }
+        .rain-pill.active { background: #e0f2fe; color: #0369a1; font-weight: 600; }
+
+        .day-models { display: flex; gap: 6px; flex-wrap: wrap; }
+        .mod-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 5px 8px; text-align: center; font-size: 0.82rem; min-width: 78px; }
+        .mod-lbl { display: block; font-size: 0.65rem; font-weight: 700; color: #64748b; letter-spacing: 0.4px; margin-bottom: 1px; }
+        .t-min { color: #0284c7; font-weight: 700; }
+        .t-max { color: #ea580c; font-weight: 700; }
+
+        .ieri-box { background: #f8fafc; padding: 10px 12px; border-radius: 10px; font-size: 0.88rem; margin-bottom: 10px; border-left: 4px solid #3b82f6; }
+        .score-grid { display: flex; gap: 8px; flex-wrap: wrap; }
+        .score-pill { flex: 1; min-width: 85px; background: #eff6ff; border-radius: 10px; padding: 8px; text-align: center; }
+        .score-pill strong { display: block; font-size: 0.72rem; color: #1e40af; }
+        .score-pill span { display: block; font-size: 1.2rem; font-weight: 800; color: #1d4ed8; margin: 2px 0; }
+        .score-pill small { font-size: 0.72rem; color: #475569; }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    __NAV_HTML__
+
+    <div class="hero">
+        <div class="hero-left">
+            <div class="now-icon" id="icon-live">🌤️</div>
+            <div class="now-temp" id="temp-live">--°</div>
+            <div>
+                <div class="hero-loc">__NOME_LOC__ • <span id="tempo-live" style="font-weight:400;">Live</span></div>
+                <div class="hero-sub">Modelli __ORA_MODELLI__ • <span id="ora-live">agg. live...</span></div>
+            </div>
+        </div>
+        <div class="hero-right">
+            <div>Min <strong>__TMIN_OGGI__°</strong> / Max <strong>__TMAX_OGGI__°</strong> • UR <strong><span id="umidita-live">--</span>%</strong></div>
+            <div class="aff-pill">__AFF_TESTO__</div>
+        </div>
+    </div>
+
+    __SCHEDA_SINOTTICA__
+
+    <div class="card">
+        <h2>⏱️ PROSSIME 24 ORE <span style="font-size:0.72rem; font-weight:normal; color:#64748b;">🟢 Asciutto • 🔴 Pioggia</span></h2>
+        <div class="hourly-scroll" id="fascia-oraria">
+            <div style="padding:10px; color:#64748b; font-size:0.9rem;">Caricamento ore...</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>📅 PREVISIONE 5 GIORNI <span style="font-size:0.75rem; font-weight:normal; color:#64748b;">(Min / Max per modello)</span></h2>
+        __CARDS_GIORNI__
+    </div>
+
+    <details class="accordion" id="acc-live">
+        <summary>
+            <span>📡 Radar Precipitazioni & 📷 Webcam Live</span>
+            <span class="acc-hint">Tocca per aprire</span>
+        </summary>
+        <div class="acc-body">
+            <div class="sub-title">
+                <span>📡 Radar animato (ultimi 90 minuti)</span>
+                <span style="font-size:0.72rem; font-weight:normal; color:#64748b;">RainViewer Live</span>
+            </div>
+            <div id="radar-map"></div>
+            <div class="radar-ctrl">
+                <button class="radar-btn" id="radar-toggle">⏸ Pausa</button>
+                <span class="radar-time" id="radar-timestamp">Caricamento radar...</span>
+            </div>
+
+            <div class="sub-title">📷 Webcam in diretta (__WEBCAM_RETE__)</div>
+            <div class="wc-grid">
+                __WEBCAM_CARDS__
+            </div>
+            <a class="wc-link-btn" href="__WEBCAM_URL__" target="_blank" rel="noopener">Apri tutte le webcam e i dati stazione live ↗</a>
+        </div>
+    </details>
+
+    <details class="accordion" id="acc-stats">
+        <summary>
+            <span>📈 Grafico 48 Ore & 🏆 Pagella Modelli</span>
+            <span class="acc-hint">Tocca per aprire</span>
+        </summary>
+        <div class="acc-body">
+            <div class="sub-title">📈 Confronto temperature orarie (48 ore)</div>
+            <canvas id="meteoChart" height="140" style="margin-bottom:16px;"></canvas>
+
+            <div class="sub-title">🏆 Chi ci ha preso di più? (Storico Zona)</div>
+            <div class="ieri-box">
+                <strong>Consuntivo reale di ieri (__DATA_IERI__):</strong> Min <span class="t-min">__REALE_TMIN__°C</span> / Max <span class="t-max">__REALE_TMAX__°C</span> • Precip.: <strong>__REALE_PIOGGIA__ mm</strong>
+            </div>
+            __TESTO_CLASSIFICA__
+        </div>
+    </details>
+
+</div>
+
+<script>
+    let radarInizializzato = false;
+    let radarPlaying = true;
+
+    function avviaRadar() {
+        if (radarInizializzato) return;
+        radarInizializzato = true;
+
+        const map = L.map('radar-map').setView([__LAT__, __LON__], 8);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+
+        L.circleMarker([__LAT__, __LON__], {
+            radius: 6,
+            color: '#1e3a8a',
+            fillColor: '#3b82f6',
+            fillOpacity: 0.9
+        }).addTo(map).bindPopup("__NOME_LOC__");
+
+        fetch('https://api.rainviewer.com/public/weather-maps.json')
+            .then(r => r.json())
+            .then(apiData => {
+                const host = apiData.host;
+                const frames = apiData.radar.past.slice(-10);
+                const layers = frames.map(f =>
+                    L.tileLayer(host + f.path + '/256/{z}/{x}/{y}/2/1_1.png', {
+                        opacity: 0.65,
+                        zIndex: 10
+                    })
+                );
+
+                let idx = 0;
+                function mostraFrame(i) {
+                    layers.forEach((l, j) => {
+                        if (j === i) {
+                            if (!map.hasLayer(l)) l.addTo(map);
+                        } else {
+                            if (map.hasLayer(l)) map.removeLayer(l);
+                        }
+                    });
+                    const dt = new Date(frames[i].time * 1000);
+                    const hh = String(dt.getHours()).padStart(2, '0');
+                    const mm = String(dt.getMinutes()).padStart(2, '0');
+                    document.getElementById('radar-timestamp').textContent = "Ore " + hh + ":" + mm;
+                }
+
+                mostraFrame(0);
+                setInterval(() => {
+                    if (radarPlaying) {
+                        idx = (idx + 1) % layers.length;
+                        mostraFrame(idx);
+                    }
+                }, 700);
+
+                document.getElementById('radar-toggle').addEventListener('click', () => {
+                    radarPlaying = !radarPlaying;
+                    document.getElementById('radar-toggle').textContent = radarPlaying ? '⏸ Pausa' : '▶ Play';
+                });
+            })
+            .catch(() => {
+                document.getElementById('radar-timestamp').textContent = "Dati radar temporaneamente non disponibili";
+            });
+    }
+
+    const accLive = document.getElementById('acc-live');
+    accLive.addEventListener('toggle', () => {
+        const hint = accLive.querySelector('.acc-hint');
+        hint.textContent = accLive.open ? 'Chiudi ▲' : 'Tocca per aprire';
+        if (accLive.open) {
+            avviaRadar();
+            accLive.querySelectorAll('.wc-img').forEach(img => {
+                if (!img.src) img.src = img.dataset.src + "?t=" + Date.now();
+            });
+        }
+    });
+
+    const accStats = document.getElementById('acc-stats');
+    let chartCreato = false;
+    accStats.addEventListener('toggle', () => {
+        const hint = accStats.querySelector('.acc-hint');
+        hint.textContent = accStats.open ? 'Chiudi ▲' : 'Tocca per aprire';
+        if (accStats.open && !chartCreato) {
+            chartCreato = true;
+            const ctx = document.getElementById('meteoChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: __ORE_48__,
+                    datasets: [
+                        { label: 'ECMWF', data: __ECMWF_48__, borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.08)', fill: true, tension: 0.35, pointRadius: 1 },
+                        { label: 'GFS', data: __GFS_48__, borderColor: '#ea580c', tension: 0.35, pointRadius: 1 },
+                        { label: 'ICON', data: __ICON_48__, borderColor: '#16a34a', tension: 0.35, pointRadius: 1 }
+                    ]
+                },
+                options: { responsive: true, interaction: { mode: 'index', intersect: false } }
+            });
+        }
+    });
+
+    function getMeteoInfo(c) {
+        if (c === 0) return { icon: "☀️", text: "Sereno" };
+        if (c === 1 || c === 2) return { icon: "⛅", text: "Poco nuvoloso" };
+        if (c === 3) return { icon: "☁️", text: "Nuvoloso" };
+        if (c === 45 || c === 48) return { icon: "🌫️", text: "Nebbia" };
+        if ([51,53,55,56,57].includes(c)) return { icon: "🌦️", text: "Pioviggine" };
+        if ([61,63,65,66,67,80,81,82].includes(c)) return { icon: "🌧️", text: "Pioggia" };
+        if ([71,73,75,77,85,86].includes(c)) return { icon: "❄️", text: "Neve" };
+        if ([95,96,99].includes(c)) return { icon: "⛈️", text: "Temporale" };
+        return { icon: "🌤️", text: "Variabile" };
+    }
+
+    fetch("https://api.open-meteo.com/v1/forecast?latitude=__LAT__&longitude=__LON__&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m&forecast_days=2&timezone=Europe%2FRome")
+        .then(r => r.json())
+        .then(data => {
+            const cur = data.current;
+            const infoCur = getMeteoInfo(cur.weather_code);
+            document.getElementById("temp-live").textContent = Math.round(cur.temperature_2m * 10) / 10 + "°";
+            document.getElementById("icon-live").textContent = infoCur.icon;
+            document.getElementById("tempo-live").textContent = infoCur.text;
+            document.getElementById("umidita-live").textContent = cur.relative_humidity_2m;
+            document.getElementById("ora-live").textContent = "rilevato alle " + cur.time.split("T")[1];
+
+            const h = data.hourly;
+            const oraAttualeStr = cur.time.slice(0, 13);
+            let idxStart = h.time.findIndex(t => t.startsWith(oraAttualeStr));
+            if (idxStart === -1) idxStart = 0;
+
+            const codiciPioggia = [51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99];
+            let cardsHtml = "";
+            for (let i = idxStart; i < Math.min(idxStart + 24, h.time.length); i++) {
+                const ora = h.time[i].slice(11, 16);
+                const giorno = (i > idxStart && ora === "00:00") ? h.time[i].slice(8, 10) + "/" + h.time[i].slice(5, 7) : ora;
+                const code = h.weather_code[i];
+                const infoH = getMeteoInfo(code);
+                const temp = Math.round(h.temperature_2m[i]) + "°";
+                const precipVal = h.precipitation[i] || 0;
+                const windVal = Math.round(h.wind_speed_10m[i] || 0);
+                const pioggia = precipVal > 0 ? "💧 " + precipVal + "mm" : "";
+                const vento = windVal + " km/h";
+
+                let stileCard = "";
+                if (precipVal > 0 || codiciPioggia.includes(code)) {
+                    stileCard = "background:#fee2e2; border-color:#fca5a5;";
+                } else if ([0, 1, 2, 3].includes(code) && windVal < 28) {
+                    stileCard = "background:#dcfce7; border-color:#86efac;";
+                }
+
+                cardsHtml += `
+                <div class="hour-card" style="${stileCard}">
+                    <div class="hour-time">${giorno}</div>
+                    <div class="hour-icon">${infoH.icon}</div>
+                    <div class="hour-temp">${temp}</div>
+                    <div class="hour-rain">${pioggia}</div>
+                    <div class="hour-wind">💨 ${vento}</div>
+                </div>`;
+            }
+            document.getElementById("fascia-oraria").innerHTML = cardsHtml;
+        })
+        .catch(() => {
+            document.getElementById("ora-live").textContent = "dato live non raggiungibile";
+        });
+</script>
+</body>
+</html>
