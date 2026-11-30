@@ -36,7 +36,7 @@ LOCALITA = [
         "lon": 10.7335,
         "alt": 820,
         "file": "ca-masera.html",
-        "ai_loc": "Ca' Masera - Via Ponte Ercole 12, Lama Mocogno (Appennino Modenese, 820 m)",
+        "ai_loc": "Ca' Masera - Via Ponte Ercole 12 (Appennino Modenese, 820 m)",
         "ai_focus": "temperature, gelate, inversioni termiche in valle, vento, pioggia o quota neve",
         "wc_list": [
             ("meteoblue • Webcam Ca' Masera / Ponte Ercole", "https://www.meteoblue.com/it/tempo/webcams/lama-mocogno_italia_3175208"),
@@ -328,7 +328,7 @@ def crea_pagina(loc, altri_dati):
     # Precipitazioni orarie 48h: SOLO ECMWF per il grafico combinato
     prec_48 = [round(x or 0, 1) for x in h.get("precipitation_ecmwf_ifs025", [0]*48)[:48]]
 
-    # Confronto live Pianura vs Appennino (usando json.dumps per gestire l'apostrofo in Ca' Masera in sicurezza)
+    # Confronto live Pianura vs Appennino
     altra_loc = next((x for x in LOCALITA if x["id"] != loc["id"]), None)
     confronto_js = ""
     confronto_html = ""
