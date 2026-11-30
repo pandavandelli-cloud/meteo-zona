@@ -409,11 +409,11 @@ document.getElementById('a1').addEventListener('toggle',e=>{{
   e.target.querySelector('.hint').textContent=e.target.open?'Chiudi ▲':'Apri ▼';
   if(!e.target.open)return;
   if(rInit)return;rInit=true;
-  const m=L.map('rmap',{{maxZoom:12}}).setView([{lat},{lon}],9);
-  L.tileLayer('https://{{s}}.tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png').addTo(m);
+  const m=L.map('rmap',{{maxZoom:16,minZoom:5}}).setView([{lat},{lon}],10);
+  L.tileLayer('https://{{s}}.tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png',{{maxZoom:16}}).addTo(m);
   L.circleMarker([{lat},{lon}],{{radius:6,color:'#1e3a8a',fillColor:'#3b82f6',fillOpacity:.9}}).addTo(m);
   fetch('https://api.rainviewer.com/public/weather-maps.json').then(r=>r.json()).then(d=>{{
-    const fr=d.radar.past.slice(-10),ls=fr.map(f=>L.tileLayer(d.host+f.path+'/256/{{z}}/{{x}}/{{y}}/2/1_1.png',{{opacity:.65,maxNativeZoom:7,maxZoom:12}}));
+    const fr=d.radar.past.slice(-10),ls=fr.map(f=>L.tileLayer(d.host+f.path+'/256/{{z}}/{{x}}/{{y}}/2/1_1.png',{{opacity:.65,maxNativeZoom:7,maxZoom:16}}));
     let k=0;const show=i=>{{ls.forEach((l,j)=>j===i?l.addTo(m):m.removeLayer(l));const t=new Date(fr[i].time*1000);document.getElementById('rtm').textContent='Ore '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')}};
     show(0);setInterval(()=>{{if(rPlay){{k=(k+1)%ls.length;show(k)}}}},700);
     document.getElementById('rbtn').onclick=()=>{{rPlay=!rPlay;document.getElementById('rbtn').textContent=rPlay?'⏸ Pausa':'▶ Play'}};
