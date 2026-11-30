@@ -102,6 +102,8 @@ def icona_meteo(c):
     if c in [95, 96, 99]:
         return "⛈️", "Temporale"
     return "🌤️", "Variabile"
+
+
 def testo_ai(loc, d, h):
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
@@ -176,8 +178,10 @@ def storico_modelli(loc_id, oggi, ieri, d, reale_tmax):
         f"<div class='pill'><strong>GFS</strong><span>{max(0,round(100-eg*10))}%</span><small>err {eg:.1f}°</small></div>"
         "</div>"
     )
-    def crea_pagina(loc):
-        print(f"=== {loc['nome']} ===", flush=True)
+
+
+def crea_pagina(loc):
+    print(f"=== {loc['nome']} ===", flush=True)
     lat, lon = loc["lat"], loc["lon"]
     res = scarica_modelli(lat, lon)
     d, h = res["daily"], res["hourly"]
@@ -187,18 +191,33 @@ def storico_modelli(loc_id, oggi, ieri, d, reale_tmax):
     oggi = datetime.now().strftime("%Y-%m-%d")
     rp = requests.get(
         BASE_API,
-        params={"latitude": lat, "longitude": lon, "daily": ["temperature_2m_max", "temperature_2m_min", "precipitation_sum"], "past_days": 2, "forecast_days": 1, "models": "best_match", "timezone": "Europe/Rome"},
+        params={
+            "latitude": lat,
+            "longitude": lon,
+            "daily": ["temperature_2m_max", "temperature_2m_min", "precipitation_sum"],
+            "past_days": 2,
+            "forecast_days": 1,
+            "models": "best_match",
+            "timezone": "Europe/Rome",
+        },
         headers=HEADERS,
         timeout=(10, 25),
     ).json()
     idx = rp["daily"]["time"].index(ieri)
-    rtmax, rtmin, rrain = rp["daily"]["temperature_2m_max"][idx], rp["daily"]["temperature_2m_min"][idx], rp["daily"]["precipitation_sum"][idx]
+    rtmax = rp["daily"]["temperature_2m_max"][idx]
+    rtmin = rp["daily"]["temperature_2m_min"][idx]
+    rrain = rp["daily"]["precipitation_sum"][idx]
     pagella = storico_modelli(loc["id"], oggi, ieri, d, rtmax)
 
     tmax = [d["temperature_2m_max_ecmwf_ifs025"][0], d["temperature_2m_max_gfs_seamless"][0], d["temperature_2m_max_icon_seamless"][0]]
     tmin = [d["temperature_2m_min_ecmwf_ifs025"][0], d["temperature_2m_min_gfs_seamless"][0], d["temperature_2m_min_icon_seamless"][0]]
     sp = max(tmax) - min(tmax)
-    aff_t, aff_c = ("🟢 Alta affidabilità", "rgba(34,197,94,.28)") if sp <= 1.2 else (("🟡 Media affidabilità", "rgba(234,179,8,.32)") if sp <= 2.5 else ("🔴 Bassa affidabilità", "rgba(239,68,68,.32)"))
+    if sp <= 1.2:
+        aff_t, aff_c = "🟢 Alta affidabilità", "rgba(34,197,94,.28)"
+    elif sp <= 2.5:
+        aff_t, aff_c = "🟡 Media affidabilità", "rgba(234,179,8,.32)"
+    else:
+        aff_t, aff_c = "🔴 Bassa affidabilità", "rgba(239,68,68,.32)"
 
     giorni_html = ""
     for i in range(5):
