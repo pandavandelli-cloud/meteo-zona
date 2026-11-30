@@ -8,22 +8,21 @@ from google import genai
 
 STORICO_FILE = "storico_meteo.csv"
 BASE_API = "https://api.open-meteo.com/v1/forecast"
-HEADERS = {"User-Agent": "MeteoMultiZonaApp/2.1"}
+HEADERS = {"User-Agent": "MeteoMultiZonaApp/2.2"}
 
 LOCALITA = [
     {
         "id": "scandiano",
-        "nome": "Scandiano & Zona",
+        "nome": "Scandiano",
         "icona": "📍",
         "lat": 44.598,
         "lon": 10.695,
         "file": "index.html",
         "ai_loc": "Scandiano (Emilia-Romagna, pedecollina)",
         "ai_focus": "temperature, nebbie o sole, vento, precipitazioni",
-        "wc_url": "https://www.reggioemiliameteo.it/webcam-scandiano.php",
         "wc_list": [
-            ("Scandiano Centro • Diretta Live", "https://www.reggioemiliameteo.it/webcam-scandiano.php"),
-            ("Albinea / Colline • Diretta Live", "https://www.reggioemiliameteo.it/webcam-albinea.php"),
+            ("Tutte le Webcam Reggio Emilia", "https://www.reggioemiliameteo.it/webcam.php"),
+            ("Stazione Meteo Scandiano", "https://www.reggioemiliameteo.it/stazione-scandiano.php"),
         ],
     },
     {
@@ -35,10 +34,9 @@ LOCALITA = [
         "file": "lama-mocogno.html",
         "ai_loc": "Lama Mocogno (Appennino Modenese, 840 m)",
         "ai_focus": "temperature, gelate, vento, pioggia o neve",
-        "wc_url": "https://www.emiliaromagnacams.com/modena/lama-mocogno",
         "wc_list": [
-            ("Lama Mocogno (840 m) • Diretta Live", "https://www.emiliaromagnacams.com/modena/lama-mocogno"),
-            ("Passo del Lupo / Cimone • Diretta Live", "https://www.emiliaromagnacams.com/modena/passo-del-lupo"),
+            ("Tutte le Webcam Emilia-Romagna", "https://www.emiliaromagnacams.com/"),
+            ("Webcam Monte Cimone / Crinale", "https://www.emiliaromagnacams.com/modena"),
         ],
     },
 ]
