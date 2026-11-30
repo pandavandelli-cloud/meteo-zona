@@ -34,10 +34,10 @@ h2{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:sp
 .dm{display:flex;gap:4px}.mb{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:4px 10px;text-align:center;font-size:.86rem;min-width:96px}.mb span{display:block;font-size:.58rem;font-weight:700;color:#64748b;line-height:1.1;margin-bottom:1px}
 .c1{color:#0284c7}.c2{color:#ea580c}.ieri{background:#f8fafc;padding:8px 10px;border-radius:8px;font-size:.84rem;margin-bottom:8px;border-left:3px solid #3b82f6}
 .score-grid{display:flex;gap:8px}.pill{flex:1;background:#eff6ff;border-radius:8px;padding:7px;text-align:center}.pill strong{display:block;font-size:.72rem;color:#1e40af}.pill span{display:block;font-size:1.1rem;font-weight:800;color:#1d4ed8}.pill small{font-size:.65rem;color:#475569;display:block}
-</style></head><body><div class="c"><div class='nav'><a href='index.html' class='nt act'>📍 Scandiano</a><a href='ca-masera.html' class='nt '>🏔️ Ca Masera</a></div>
-<div class="hero"><div class="hl"><div class="nic" id="ic">🌤️</div><div class="ntm" id="tp">--°</div><div><div class="hloc">Scandiano • <span id="ds" style="font-weight:400">Live</span></div><div class="hsub">ECMWF 30/11 17:45 • <span id="ol">agg...</span> <button class="rf-btn" onclick="caricaLive()">↻</button></div></div></div>
+</style></head><body><div class="c"><div class='nav'><a href='index.html' class='nt act'>📍 Scandiano</a><a href='ca-masera.html' class='nt '>🏔️ Ca' Masera</a></div>
+<div class="hero"><div class="hl"><div class="nic" id="ic">🌤️</div><div class="ntm" id="tp">--°</div><div><div class="hloc">Scandiano • <span id="ds" style="font-weight:400">Live</span></div><div class="hsub">ECMWF 30/11 17:51 • <span id="ol">agg...</span> <button class="rf-btn" onclick="caricaLive()">↻</button></div></div></div>
 <div class="hr"><div>Min <b>0.4°</b> / Max <b>5.8°</b> • UR <b><span id="ur">--</span>%</b></div><div class="aff">🟡 Media affidabilità</div></div></div>
-<div class='cmp-bar' id='cmp-box'>⚖️ Confronto live con <b>Ca Masera</b>: calcolo in corso...</div>
+<div class='cmp-bar' id='cmp-box'>⚖️ Confronto live con <b>Ca' Masera</b>: calcolo in corso...</div>
 <div class='al-bar'><span class='al-badge al-ice'>❄️ Rischio gelata (-0.6°)</span></div>
 
 <div class="card"><h2>⏱️ PROSSIME 24 ORE (ECMWF) <span class="muted">🟢 Asciutto • 🔴 Pioggia</span></h2><div class="hs" id="ho">Caricamento...</div></div>
@@ -154,11 +154,12 @@ function caricaLive(){
         .then(r=>r.json()).then(d2=>{
             const t1=parseFloat(document.getElementById('tp').dataset.val);
             const t2=d2.current.temperature_2m;
+            const altroNome="Ca' Masera";
             if(!isNaN(t1)){
                 const diff=Math.round((t2-t1)*10)/10;
                 const segno=diff>0?'+':'';
                 const inv=(locAlt < 820 && diff > 0) ? ' • ⚠️ <b>Inversione termica in atto!</b>' : (locAlt > 820 && diff < 0) ? ' • ⚠️ <b>Inversione termica in atto!</b>' : '';
-                document.getElementById('cmp-box').innerHTML=`⚖️ <b>Ca Masera</b> (${Math.round(t2*10)/10}°): scarto <b>${segno}${diff}°</b>${inv}`;
+                document.getElementById('cmp-box').innerHTML=`⚖️ <b>${altroNome}</b> (${Math.round(t2*10)/10}°): scarto <b>${segno}${diff}°</b>${inv}`;
             }
         }).catch(()=>{document.getElementById('cmp-box').style.display='none'});
         
