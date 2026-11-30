@@ -33,6 +33,6 @@ jobs:
         run: |
           git config --global user.name "Meteo Bot"
           git config --global user.email "bot@users.noreply.github.com"
-          git add index.html lama-mocogno.html storico_meteo.csv
+          git add index.html ca-masera.html storico_meteo.csv
           git commit -m "Aggiornamento meteo quotidiano" || exit 0
           git push
