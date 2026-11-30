@@ -35,7 +35,7 @@
         .now-temp { font-size: 2rem; font-weight: 800; line-height: 1; }
         .now-desc { font-size: 0.88rem; opacity: 0.95; margin-top: 2px; }
         .hero-stats { background: rgba(255,255,255,0.12); padding: 8px 12px; border-radius: 10px; font-size: 0.8rem; line-height: 1.4; }
-        .aff-pill { display: inline-block; background: rgba(234, 179, 8, 0.3); padding: 2px 8px; border-radius: 6px; font-weight: 600; margin-top: 3px; font-size: 0.75rem; }
+        .aff-pill { display: inline-block; background: rgba(34, 197, 94, 0.25); padding: 2px 8px; border-radius: 6px; font-weight: 600; margin-top: 3px; font-size: 0.75rem; }
 
         /* Schede generali */
         .card { background: white; border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
@@ -49,6 +49,9 @@
         .hour-temp { font-size: 1rem; font-weight: 800; color: #0f172a; }
         .hour-rain { font-size: 0.7rem; color: #0284c7; font-weight: 600; margin-top: 3px; min-height: 13px; }
         .hour-wind { font-size: 0.68rem; color: #64748b; margin-top: 2px; }
+
+        /* Radar meteo live */
+        .radar-frame { width: 100%; height: 320px; border: 0; border-radius: 12px; display: block; background: #e2e8f0; }
 
         /* Lista 5 giorni friendly */
         .day-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
@@ -84,7 +87,7 @@
     <div class="hero">
         <div class="hero-top">
             <div>
-                <h1>📍 Scandiano & Zona <span class="hero-time">• Modelli 29/11 21:19 • <span id="ora-live">aggiornamento...</span></span></h1>
+                <h1>📍 Scandiano & Zona <span class="hero-time">• Modelli 30/11 08:13 • <span id="ora-live">aggiornamento...</span></span></h1>
             </div>
             <div class="live-badge">● LIVE</div>
         </div>
@@ -97,27 +100,24 @@
                 </div>
             </div>
             <div class="hero-stats">
-                <div>Oggi: <strong>Min 1.5°</strong> / <strong>Max 8.7°</strong> • Umidità: <strong><span id="umidita-live">--</span>%</strong></div>
-                <div class="aff-pill">🟡 Media affidabilità (Leggere differenze)</div>
+                <div>Oggi: <strong>Min 1.2°</strong> / <strong>Max 6.4°</strong> • Umidità: <strong><span id="umidita-live">--</span>%</strong></div>
+                <div class="aff-pill">🟢 Alta affidabilità (Modelli concordi)</div>
             </div>
         </div>
     </div>
 
     
-      <div class="card" style="border-left: 4px solid #1e3a8a;">
-          <h2>🧭 ANALISI SINOTTICA & TENDENZA <span style="font-size:0.75rem; font-weight:normal; color:#64748b;">Agg. 29/11 21:16</span></h2>
-          <div style="font-size: 0.85rem; line-height: 1.5; color: #334155;">
-              <p style="margin:0 0 8px 0;"><strong>Analisi tecnica:</strong> I modelli confermano un solido dominio anticiclonico (pressione oltre 1030 hPa, Z500 in rialzo a 5730 m), senza rischio di saccature. ICON ed ECMWF leggono meglio la forte inversione termica rispetto a GFS, evidenziando il raffreddamento pellicolare nei bassi strati.</p>
-<p style="margin:0; background:#f8fafc; padding:8px 10px; border-radius:8px;"><strong>In parole povere, che tempo farà?</strong> Tempo del tutto asciutto e calmo a Scandiano fino al 3 dicembre. Sole sui colli ma frequenti nebbie o foschie dense al mattino. Minime rigide con diffuse gelate notturne (-2°/2°C), massime tra 6°C e 9°C. Venti deboli o assenti.</p>
-          </div>
-      </div>
-      
 
     <div class="card">
-        <h2>⏱️ PROSSIME 24 ORE <span style="font-size:0.75rem; font-weight:normal; color:#64748b;">(scorri →)</span></h2>
+        <h2>⏱️ PROSSIME 24 ORE <span style="font-size:0.72rem; font-weight:normal; color:#64748b;">🟢 Asciutto • 🔴 Pioggia</span></h2>
         <div class="hourly-scroll" id="fascia-oraria">
             <div style="padding:10px; color:#64748b; font-size:0.9rem;">Caricamento ore...</div>
         </div>
+    </div>
+
+    <div class="card">
+        <h2>📡 RADAR PRECIPITAZIONI LIVE <span style="font-size:0.72rem; font-weight:normal; color:#64748b;">(animazione ultimi 90 min)</span></h2>
+        <iframe class="radar-frame" src="[https://www.rainviewer.com/map.html?loc=](https://www.rainviewer.com/map.html?loc=)44.598,10.695,8&oFa=0&oC=0&oU=0&oCS=1&oF=0&oAP=1&c=3&o=83&lm=1&layer=radar&sm=1&sn=1" loading="lazy" allowfullscreen></iframe>
     </div>
 
     <div class="card">
@@ -127,29 +127,14 @@
           <div class="day-left">
               <div class="day-icon">☁️</div>
               <div>
-                  <div class="day-name">Oggi <span class='sub-date'>(29/11)</span></div>
+                  <div class="day-name">Oggi <span class='sub-date'>(30/11)</span></div>
                   <div class="day-desc">Nuvoloso • <span class='rain-pill'>Asciutto</span></div>
               </div>
           </div>
           <div class="day-models">
-              <div class="mod-box"><span class="mod-lbl">ECMWF</span><span class="t-min">1.1°</span> / <span class="t-max">8.7°</span></div>
-              <div class="mod-box"><span class="mod-lbl">GFS</span><span class="t-min">3.7°</span> / <span class="t-max">8.1°</span></div>
-              <div class="mod-box"><span class="mod-lbl">ICON</span><span class="t-min">-0.4°</span> / <span class="t-max">9.4°</span></div>
-          </div>
-      </div>
-      
-      <div class="day-row">
-          <div class="day-left">
-              <div class="day-icon">☁️</div>
-              <div>
-                  <div class="day-name">Domani <span class='sub-date'>(30/11)</span></div>
-                  <div class="day-desc">Nuvoloso • <span class='rain-pill'>Asciutto</span></div>
-              </div>
-          </div>
-          <div class="day-models">
-              <div class="mod-box"><span class="mod-lbl">ECMWF</span><span class="t-min">0.5°</span> / <span class="t-max">5.9°</span></div>
-              <div class="mod-box"><span class="mod-lbl">GFS</span><span class="t-min">3.0°</span> / <span class="t-max">6.8°</span></div>
-              <div class="mod-box"><span class="mod-lbl">ICON</span><span class="t-min">-0.0°</span> / <span class="t-max">7.4°</span></div>
+              <div class="mod-box"><span class="mod-lbl">ECMWF</span><span class="t-min">0.1°</span> / <span class="t-max">5.8°</span></div>
+              <div class="mod-box"><span class="mod-lbl">GFS</span><span class="t-min">3.4°</span> / <span class="t-max">6.8°</span></div>
+              <div class="mod-box"><span class="mod-lbl">ICON</span><span class="t-min">-0.0°</span> / <span class="t-max">6.5°</span></div>
           </div>
       </div>
       
@@ -157,14 +142,14 @@
           <div class="day-left">
               <div class="day-icon">⛅</div>
               <div>
-                  <div class="day-name">Martedì <span class='sub-date'>(01/12)</span></div>
+                  <div class="day-name">Domani <span class='sub-date'>(01/12)</span></div>
                   <div class="day-desc">Poco nuvoloso • <span class='rain-pill'>Asciutto</span></div>
               </div>
           </div>
           <div class="day-models">
-              <div class="mod-box"><span class="mod-lbl">ECMWF</span><span class="t-min">-1.6°</span> / <span class="t-max">5.8°</span></div>
-              <div class="mod-box"><span class="mod-lbl">GFS</span><span class="t-min">1.9°</span> / <span class="t-max">6.5°</span></div>
-              <div class="mod-box"><span class="mod-lbl">ICON</span><span class="t-min">-1.3°</span> / <span class="t-max">6.9°</span></div>
+              <div class="mod-box"><span class="mod-lbl">ECMWF</span><span class="t-min">-0.7°</span> / <span class="t-max">5.8°</span></div>
+              <div class="mod-box"><span class="mod-lbl">GFS</span><span class="t-min">2.2°</span> / <span class="t-max">6.7°</span></div>
+              <div class="mod-box"><span class="mod-lbl">ICON</span><span class="t-min">-1.9°</span> / <span class="t-max">6.8°</span></div>
           </div>
       </div>
       
@@ -177,9 +162,9 @@
               </div>
           </div>
           <div class="day-models">
-              <div class="mod-box"><span class="mod-lbl">ECMWF</span><span class="t-min">-0.4°</span> / <span class="t-max">7.8°</span></div>
-              <div class="mod-box"><span class="mod-lbl">GFS</span><span class="t-min">2.0°</span> / <span class="t-max">8.1°</span></div>
-              <div class="mod-box"><span class="mod-lbl">ICON</span><span class="t-min">-2.5°</span> / <span class="t-max">6.3°</span></div>
+              <div class="mod-box"><span class="mod-lbl">ECMWF</span><span class="t-min">-0.1°</span> / <span class="t-max">7.2°</span></div>
+              <div class="mod-box"><span class="mod-lbl">GFS</span><span class="t-min">1.9°</span> / <span class="t-max">7.7°</span></div>
+              <div class="mod-box"><span class="mod-lbl">ICON</span><span class="t-min">-2.4°</span> / <span class="t-max">5.9°</span></div>
           </div>
       </div>
       
@@ -192,9 +177,24 @@
               </div>
           </div>
           <div class="day-models">
-              <div class="mod-box"><span class="mod-lbl">ECMWF</span><span class="t-min">2.1°</span> / <span class="t-max">8.8°</span></div>
-              <div class="mod-box"><span class="mod-lbl">GFS</span><span class="t-min">3.1°</span> / <span class="t-max">8.8°</span></div>
-              <div class="mod-box"><span class="mod-lbl">ICON</span><span class="t-min">-1.6°</span> / <span class="t-max">4.9°</span></div>
+              <div class="mod-box"><span class="mod-lbl">ECMWF</span><span class="t-min">2.0°</span> / <span class="t-max">8.9°</span></div>
+              <div class="mod-box"><span class="mod-lbl">GFS</span><span class="t-min">2.9°</span> / <span class="t-max">9.1°</span></div>
+              <div class="mod-box"><span class="mod-lbl">ICON</span><span class="t-min">-1.8°</span> / <span class="t-max">3.7°</span></div>
+          </div>
+      </div>
+      
+      <div class="day-row">
+          <div class="day-left">
+              <div class="day-icon">☀️</div>
+              <div>
+                  <div class="day-name">Venerdì <span class='sub-date'>(04/12)</span></div>
+                  <div class="day-desc">Sereno • <span class='rain-pill'>Asciutto</span></div>
+              </div>
+          </div>
+          <div class="day-models">
+              <div class="mod-box"><span class="mod-lbl">ECMWF</span><span class="t-min">1.9°</span> / <span class="t-max">9.7°</span></div>
+              <div class="mod-box"><span class="mod-lbl">GFS</span><span class="t-min">2.9°</span> / <span class="t-max">8.9°</span></div>
+              <div class="mod-box"><span class="mod-lbl">ICON</span><span class="t-min">-0.7°</span> / <span class="t-max">5.9°</span></div>
           </div>
       </div>
       
@@ -208,13 +208,13 @@
     <div class="card">
         <h2>🏆 CHI CI HA PRESO DI PIÙ? (Storico Zona)</h2>
         <div class="ieri-box">
-            <strong>Consuntivo reale di ieri (2026-11-28/11):</strong> Min <span class="t-min">1.5°C</span> / Max <span class="t-max">9.5°C</span> • Precip.: <strong>0.0 mm</strong>
+            <strong>Consuntivo reale di ieri (2026-11-29/11):</strong> Min <span class="t-min">-0.4°C</span> / Max <span class="t-max">9.4°C</span> • Precip.: <strong>0.0 mm</strong>
         </div>
         
       <div class='score-grid'>
-          <div class='score-pill'><strong>ECMWF</strong><span>85%</span><small>err. 1.5°C</small></div>
-          <div class='score-pill'><strong>ICON</strong><span>96%</span><small>err. 0.4°C</small></div>
-          <div class='score-pill'><strong>GFS</strong><span>98%</span><small>err. 0.2°C</small></div>
+          <div class='score-pill'><strong>ECMWF</strong><span>88%</span><small>err. 1.2°C</small></div>
+          <div class='score-pill'><strong>ICON</strong><span>97%</span><small>err. 0.3°C</small></div>
+          <div class='score-pill'><strong>GFS</strong><span>94%</span><small>err. 0.5°C</small></div>
       </div>
       
     </div>
@@ -250,17 +250,28 @@
             let idxStart = h.time.findIndex(t => t.startsWith(oraAttualeStr));
             if (idxStart === -1) idxStart = 0;
 
+            const codiciPioggia = [51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99];
             let cardsHtml = "";
             for (let i = idxStart; i < Math.min(idxStart + 24, h.time.length); i++) {
                 const ora = h.time[i].slice(11, 16);
                 const giorno = (i > idxStart && ora === "00:00") ? h.time[i].slice(8, 10) + "/" + h.time[i].slice(5, 7) : ora;
-                const infoH = getMeteoInfo(h.weather_code[i]);
+                const code = h.weather_code[i];
+                const infoH = getMeteoInfo(code);
                 const temp = Math.round(h.temperature_2m[i]) + "°";
-                const pioggia = h.precipitation[i] > 0 ? "💧 " + h.precipitation[i] + "mm" : "";
-                const vento = Math.round(h.wind_speed_10m[i]) + " km/h";
+                const precipVal = h.precipitation[i] || 0;
+                const windVal = Math.round(h.wind_speed_10m[i] || 0);
+                const pioggia = precipVal > 0 ? "💧 " + precipVal + "mm" : "";
+                const vento = windVal + " km/h";
+
+                let stileCard = "";
+                if (precipVal > 0 || codiciPioggia.includes(code)) {
+                    stileCard = "background:#fee2e2; border-color:#fca5a5;";
+                } else if ([0, 1, 2, 3].includes(code) && windVal < 28) {
+                    stileCard = "background:#dcfce7; border-color:#86efac;";
+                }
 
                 cardsHtml += `
-                <div class="hour-card">
+                <div class="hour-card" style="${stileCard}">
                     <div class="hour-time">${giorno}</div>
                     <div class="hour-icon">${infoH.icon}</div>
                     <div class="hour-temp">${temp}</div>
@@ -280,9 +291,9 @@
         data: {
             labels: ["00:00", "01:00", "02:00", "03:00", "04:00", "05:00", "06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00", "22:00", "23:00", "00:00", "01:00", "02:00", "03:00", "04:00", "05:00", "06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00", "22:00", "23:00"],
             datasets: [
-                { label: 'ECMWF', data: [2.8, 3.1, 3.1, 3.0, 2.8, 2.1, 1.4, 1.4, 2.9, 5.2, 7.0, 8.0, 8.5, 8.7, 8.4, 7.6, 6.8, 5.7, 4.4, 3.4, 2.9, 2.7, 2.6, 2.6, 2.8, 2.8, 2.7, 2.5, 2.3, 2.0, 1.7, 1.8, 2.5, 3.7, 4.6, 5.1, 5.5, 5.6, 5.5, 5.2, 4.6, 3.5, 2.1, 1.1, 0.6, 0.5, 0.3, -0.3], borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.08)', fill: true, tension: 0.35, pointRadius: 1 },
-                { label: 'GFS', data: [5.0, 4.9, 4.7, 4.6, 4.4, 4.1, 3.8, 3.7, 3.9, 5.5, 6.9, 7.7, 8.1, 8.1, 8.0, 7.7, 6.6, 5.3, 5.1, 5.1, 4.7, 4.6, 4.5, 4.4, 4.4, 4.5, 4.2, 4.1, 4.1, 4.1, 4.1, 3.9, 4.4, 5.5, 6.5, 6.8, 6.6, 6.6, 6.6, 6.3, 5.5, 4.6, 4.3, 4.0, 3.8, 3.5, 3.6, 3.3], borderColor: '#ea580c', tension: 0.35, pointRadius: 1 },
-                { label: 'ICON', data: [1.6, 1.3, 1.1, 0.4, 0.3, 0.5, 0.2, -0.2, -0.3, 1.6, 4.7, 5.6, 7.4, 8.9, 9.4, 9.0, 8.2, 7.1, 5.2, 3.5, 2.2, 2.0, 2.2, 2.2, 2.7, 2.7, 2.2, 2.1, 1.4, 1.2, 1.3, 1.5, 2.0, 2.9, 4.6, 5.8, 6.1, 7.0, 7.4, 7.2, 6.9, 5.3, 3.9, 2.6, 1.9, 1.2, 0.8, 0.4], borderColor: '#16a34a', tension: 0.35, pointRadius: 1 }
+                { label: 'ECMWF', data: [3.1, 3.1, 2.8, 2.4, 2.0, 1.7, 1.3, 1.5, 2.4, 3.8, 4.9, 5.4, 5.5, 5.6, 5.6, 5.5, 5.0, 3.9, 2.4, 1.2, 0.6, 0.4, 0.2, -0.0, -0.3, -0.4, -0.4, -0.4, -0.2, 0.1, 0.4, 1.0, 2.1, 3.4, 4.5, 5.2, 5.7, 5.8, 5.5, 4.9, 4.0, 2.6, 1.0, -0.1, -0.1, 0.5, 1.0, 1.1], borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.08)', fill: true, tension: 0.35, pointRadius: 1 },
+                { label: 'GFS', data: [5.7, 5.5, 4.8, 4.6, 4.1, 4.0, 4.3, 4.2, 4.7, 5.6, 6.4, 6.7, 6.6, 6.6, 6.7, 6.6, 5.6, 4.7, 4.2, 3.9, 3.6, 3.5, 3.4, 3.6, 4.1, 3.3, 2.7, 2.3, 2.2, 2.3, 2.3, 2.2, 2.4, 4.0, 5.6, 6.3, 6.5, 6.6, 6.6, 6.3, 5.0, 3.5, 3.0, 2.7, 2.5, 2.4, 2.3, 2.3], borderColor: '#ea580c', tension: 0.35, pointRadius: 1 },
+                { label: 'ICON', data: [2.5, 2.6, 1.9, 0.8, 0.4, 0.5, 0.5, 1.3, 1.2, 2.8, 4.2, 5.5, 6.3, 6.4, 6.4, 6.5, 6.2, 5.2, 3.6, 1.7, 0.7, 0.3, 0.2, 0.1, -0.0, -0.1, 0.7, -0.1, -0.1, -0.2, -0.8, -1.2, -1.3, -0.0, 2.9, 4.8, 5.6, 6.4, 6.6, 6.7, 6.4, 4.8, 3.8, 1.1, -0.5, -0.9, -1.2, -1.6], borderColor: '#16a34a', tension: 0.35, pointRadius: 1 }
             ]
         },
         options: { responsive: true, interaction: { mode: 'index', intersect: false } }
