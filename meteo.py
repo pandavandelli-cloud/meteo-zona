@@ -8,7 +8,7 @@ from google import genai
 
 STORICO_FILE = "storico_meteo.csv"
 BASE_API = "https://api.open-meteo.com/v1/forecast"
-HEADERS = {"User-Agent": "MeteoMultiZonaApp/2.3"}
+HEADERS = {"User-Agent": "MeteoMultiZonaApp/2.4"}
 
 LOCALITA = [
     {
@@ -21,8 +21,8 @@ LOCALITA = [
         "ai_loc": "Scandiano (Emilia-Romagna, pedecollina)",
         "ai_focus": "temperature, nebbie o sole, vento, precipitazioni",
         "wc_list": [
-            ("ReggioEmiliaMeteo • Webcam & Stazioni", "https://www.reggioemiliameteo.it/"),
-            ("MeteoSystem • Webcam Emilia-Romagna", "https://www.meteosystem.com/webcam/emilia-romagna/"),
+            ("Windy • Webcam Live Scandiano & Reggio", "https://www.windy.com/-Webcams/Italy/Emilia-Romagna/Scandiano/webcams/1453988101?44.598,10.695,10"),
+            ("Windy • Mappa Cam Emilia-Romagna", "https://www.windy.com/webcams/map?44.60,10.70,9"),
         ],
     },
     {
@@ -35,8 +35,8 @@ LOCALITA = [
         "ai_loc": "Lama Mocogno (Appennino Modenese, 840 m)",
         "ai_focus": "temperature, gelate, vento, pioggia o neve",
         "wc_list": [
-            ("MeteoSestola • Webcam Cimone & Frignano", "https://www.meteosestola.it/webcam/"),
-            ("EmiliaRomagnaCams • Dirette Appennino", "https://www.emiliaromagnacams.com/"),
+            ("Windy • Webcam Live Lama Mocogno & Cimone", "https://www.windy.com/webcams/map?44.31,10.73,10"),
+            ("SkylineWebcams • Appennino Modenese", "https://www.skylinewebcams.com/it/webcam/italia/emilia-romagna/modena.html"),
         ],
     },
 ]
