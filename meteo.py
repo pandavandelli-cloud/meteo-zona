@@ -102,8 +102,6 @@ def icona_meteo(c):
     if c in [95, 96, 99]:
         return "⛈️", "Temporale"
     return "🌤️", "Variabile"
-
-
 def testo_ai(loc, d, h):
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
@@ -178,10 +176,8 @@ def storico_modelli(loc_id, oggi, ieri, d, reale_tmax):
         f"<div class='pill'><strong>GFS</strong><span>{max(0,round(100-eg*10))}%</span><small>err {eg:.1f}°</small></div>"
         "</div>"
     )
-
-
-def crea_pagina(loc):
-    print(f"=== {loc['nome']} ===", flush=True)
+    def crea_pagina(loc):
+        print(f"=== {loc['nome']} ===", flush=True)
     lat, lon = loc["lat"], loc["lon"]
     res = scarica_modelli(lat, lon)
     d, h = res["daily"], res["hourly"]
@@ -250,4 +246,63 @@ h2{{margin:0 0 10px;font-size:.94rem;color:#334155;display:flex;justify-content:
 .wcl{{font-size:.75rem;font-weight:700;padding:5px 8px;background:#f1f5f9}}.wci{{width:100%;height:165px;object-fit:cover;display:block}}.wcf{{display:none;height:80px;align-items:center;justify-content:center;background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:.82rem}}
 .drow{{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:9px 0;border-bottom:1px solid #f1f5f9}}.drow:last-child{{border:0;padding-bottom:0}}
 .dl{{display:flex;align-items:center;gap:8px;min-width:175px}}.dic{{font-size:1.6rem;width:30px;text-align:center}}.sub{{font-weight:400;color:#64748b;font-size:.8rem}}.dds{{font-size:.78rem;color:#475569}}
-.rp{{background:#f1f5f9;color:#64748b;padding:1px 5px;border-radius:5px;font-size:.
+.rp{{background:#f1f5f9;color:#64748b;padding:1px 5px;border-radius:5px;font-size:.7rem}}.rp.on{{background:#e0f2fe;color:#0369a1;font-weight:600}}
+.dm{{display:flex;gap:5px}}.mb{{background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:4px 7px;text-align:center;font-size:.8rem;min-width:72px}}.mb span{{display:block;font-size:.62rem;font-weight:700;color:#64748b}}
+.c1{{color:#0284c7}}.c2{{color:#ea580c}}.ieri{{background:#f8fafc;padding:8px 10px;border-radius:8px;font-size:.84rem;margin-bottom:8px;border-left:3px solid #3b82f6}}
+.score-grid{{display:flex;gap:8px}}.pill{{flex:1;background:#eff6ff;border-radius:8px;padding:7px;text-align:center}}.pill strong{{display:block;font-size:.7rem;color:#1e40af}}.pill span{{display:block;font-size:1.1rem;font-weight:800;color:#1d4ed8}}.pill small{{font-size:.7rem;color:#475569}}
+</style></head><body><div class="c">{nav}
+<div class="hero"><div class="hl"><div class="nic" id="ic">🌤️</div><div class="ntm" id="tp">--°</div><div><div class="hloc">{loc['nome']} • <span id="ds" style="font-weight:400">Live</span></div><div class="hsub">Modelli {datetime.now().strftime("%d/%m %H:%M")} • <span id="ol">agg...</span></div></div></div>
+<div class="hr"><div>Min <b>{round(sum(tmin)/3,1)}°</b> / Max <b>{round(sum(tmax)/3,1)}°</b> • UR <b><span id="ur">--</span>%</b></div><div class="aff">{aff_t}</div></div></div>
+{ai_html}
+<div class="card"><h2>⏱️ PROSSIME 24 ORE <span class="muted">🟢 Asciutto • 🔴 Pioggia</span></h2><div class="hs" id="ho">Caricamento...</div></div>
+<div class="card"><h2>📅 PREVISIONE 5 GIORNI <span class="muted">Min / Max</span></h2>{giorni_html}</div>
+<details id="a1"><summary><span>📡 Radar Precipitazioni & 📷 Webcam</span><span class="hint">Apri</span></summary><div class="ab">
+<div id="rmap"></div><div class="rctrl"><button class="rbtn" id="rbtn">⏸ Pausa</button><span id="rtm" style="font-size:.78rem;font-weight:700">Caricamento radar...</span></div>
+<div class="wcg">{wc_html}</div></div></details>
+<details id="a2"><summary><span>📈 Grafico 48h & 🏆 Pagella Modelli</span><span class="hint">Apri</span></summary><div class="ab">
+<canvas id="ch" height="135" style="margin-bottom:14px"></canvas>
+<div class="ieri"><b>Ieri ({ieri[8:10]}/{ieri[5:7]}):</b> Min <b class="c1">{rtmin}°</b> / Max <b class="c2">{rtmax}°</b> • Pioggia: <b>{rrain}mm</b></div>{pagella}</div></details>
+</div>
+<script>
+let rInit=false,rPlay=true;
+document.getElementById('a1').addEventListener('toggle',e=>{{
+  e.target.querySelector('.hint').textContent=e.target.open?'Chiudi':'Apri';
+  if(!e.target.open)return;
+  e.target.querySelectorAll('.wci').forEach(i=>{{if(!i.src)i.src=i.dataset.src+'?t='+Date.now()}});
+  if(rInit)return;rInit=true;
+  const m=L.map('rmap').setView([{lat},{lon}],8);
+  L.tileLayer('https://{{s}}.tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png').addTo(m);
+  L.circleMarker([{lat},{lon}],{{radius:6,color:'#1e3a8a',fillColor:'#3b82f6',fillOpacity:.9}}).addTo(m);
+  fetch('https://api.rainviewer.com/public/weather-maps.json').then(r=>r.json()).then(d=>{{
+    const fr=d.radar.past.slice(-10),ls=fr.map(f=>L.tileLayer(d.host+f.path+'/256/{{z}}/{{x}}/{{y}}/2/1_1.png',{{opacity:.65}}));
+    let k=0;const show=i=>{{ls.forEach((l,j)=>j===i?l.addTo(m):m.removeLayer(l));const t=new Date(fr[i].time*1000);document.getElementById('rtm').textContent='Ore '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')}};
+    show(0);setInterval(()=>{{if(rPlay){{k=(k+1)%ls.length;show(k)}}}},700);
+    document.getElementById('rbtn').onclick=()=>{{rPlay=!rPlay;document.getElementById('rbtn').textContent=rPlay?'⏸ Pausa':'▶ Play'}};
+  }}).catch(()=>document.getElementById('rtm').textContent='Radar non disponibile');
+}});
+let cInit=false;
+document.getElementById('a2').addEventListener('toggle',e=>{{
+  e.target.querySelector('.hint').textContent=e.target.open?'Chiudi':'Apri';
+  if(e.target.open&&!cInit){{cInit=true;new Chart(document.getElementById('ch'),{{type:'line',data:{{labels:{json.dumps([t.split("T")[1] for t in h["time"][:48]])},datasets:[{{label:'ECMWF',data:{json.dumps(h["temperature_2m_ecmwf_ifs025"][:48])},borderColor:'#2563eb',tension:.3,pointRadius:1}},{{label:'GFS',data:{json.dumps(h["temperature_2m_gfs_seamless"][:48])},borderColor:'#ea580c',tension:.3,pointRadius:1}},{{label:'ICON',data:{json.dumps(h["temperature_2m_icon_seamless"][:48])},borderColor:'#16a34a',tension:.3,pointRadius:1}}]}},options:{{responsive:true}}}})}}
+}});
+const mi=c=>c===0?['☀️','Sereno']:[1,2].includes(c)?['⛅','Poco nuv.']:c===3?['☁️','Nuvoloso']:[45,48].includes(c)?['🌫️','Nebbia']:[51,53,55,56,57].includes(c)?['🌦️','Pioviggine']:[61,63,65,66,67,80,81,82].includes(c)?['🌧️','Pioggia']:[71,73,75,77,85,86].includes(c)?['❄️','Neve']:[95,96,99].includes(c)?['⛈️','Temporale']:['🌤️','Variabile'];
+fetch("{BASE_API}?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m&forecast_days=2&timezone=Europe%2FRome").then(r=>r.json()).then(d=>{{
+  const c=d.current,info=mi(c.weather_code);
+  document.getElementById('tp').textContent=Math.round(c.temperature_2m*10)/10+'°';document.getElementById('ic').textContent=info[0];document.getElementById('ds').textContent=info[1];document.getElementById('ur').textContent=c.relative_humidity_2m;document.getElementById('ol').textContent='ore '+c.time.split('T')[1];
+  const h=d.hourly;let s=h.time.findIndex(t=>t.startsWith(c.time.slice(0,13)));if(s<0)s=0;
+  const wet=[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99];let out='';
+  for(let i=s;i<Math.min(s+24,h.time.length);i++){{
+    const o=h.time[i].slice(11,16),g=(i>s&&o==='00:00')?h.time[i].slice(8,10)+'/'+h.time[i].slice(5,7):o,cd=h.weather_code[i],pr=h.precipitation[i]||0,wn=Math.round(h.wind_speed_10m[i]||0);
+    const bg=(pr>0||wet.includes(cd))?'background:#fee2e2;border-color:#fca5a5':([0,1,2,3].includes(cd)&&wn<28?'background:#dcfce7;border-color:#86efac':'');
+    out+=`<div class="hc" style="${{bg}}"><div class="ht">${{g}}</div><div class="hi">${{mi(cd)[0]}}</div><div class="htp">${{Math.round(h.temperature_2m[i])}}°</div><div class="hrn">${{pr>0?'💧'+pr+'mm':''}}</div><div class="hwd">💨${{wn}}km/h</div></div>`;
+  }}
+  document.getElementById('ho').innerHTML=out;
+}});
+</script></body></html>"""
+    with open(loc["file"], "w", encoding="utf-8") as f:
+        f.write(html)
+    print(f"OK {loc['file']}", flush=True)
+
+
+for loc in LOCALITA:
+    crea_pagina(loc)
