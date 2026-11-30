@@ -35,7 +35,7 @@ h2{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:sp
 .c1{color:#0284c7}.c2{color:#ea580c}.ieri{background:#f8fafc;padding:8px 10px;border-radius:8px;font-size:.84rem;margin-bottom:8px;border-left:3px solid #3b82f6}
 .score-grid{display:flex;gap:8px}.pill{flex:1;background:#eff6ff;border-radius:8px;padding:7px;text-align:center}.pill strong{display:block;font-size:.72rem;color:#1e40af}.pill span{display:block;font-size:1.1rem;font-weight:800;color:#1d4ed8}.pill small{font-size:.65rem;color:#475569;display:block}
 </style></head><body><div class="c"><div class='nav'><a href='index.html' class='nt act'>📍 Scandiano</a><a href='ca-masera.html' class='nt '>🏔️ Ca' Masera</a></div>
-<div class="hero"><div class="hl"><div class="nic" id="ic">🌤️</div><div class="ntm" id="tp">--°</div><div><div class="hloc">Scandiano • <span id="ds" style="font-weight:400">Live</span></div><div class="hsub">ECMWF 30/11 18:09 • <span id="ol">agg...</span> <button class="rf-btn" onclick="caricaLive()">↻</button></div></div></div>
+<div class="hero"><div class="hl"><div class="nic" id="ic">🌤️</div><div class="ntm" id="tp">--°</div><div><div class="hloc">Scandiano • <span id="ds" style="font-weight:400">Live</span></div><div class="hsub">ECMWF 30/11 19:13 • <span id="ol">agg...</span> <button class="rf-btn" onclick="caricaLive()">↻</button></div></div></div>
 <div class="hr"><div>Min <b>0.4°</b> / Max <b>5.8°</b> • UR <b><span id="ur">--</span>%</b></div><div class="aff">🟡 Media affidabilità</div></div></div>
 <div class='cmp-bar' id='cmp-box'>⚖️ Confronto live con <b>Ca' Masera</b>: calcolo in corso...</div>
 <div class='al-bar'><span class='al-badge al-ice'>❄️ Rischio gelata (-0.6°)</span></div>
@@ -150,7 +150,7 @@ function caricaLive(){
     }
     document.getElementById('ho').innerHTML=out;
     
-        fetch("https://api.open-meteo.com/v1/forecast?latitude=44.3125&longitude=10.7335&current=temperature_2m&timezone=Europe%2FRome")
+        fetch("https://api.open-meteo.com/v1/forecast?latitude=44.3186056&longitude=10.7476027&current=temperature_2m&timezone=Europe%2FRome")
         .then(r=>r.json()).then(d2=>{
             const t1=parseFloat(document.getElementById('tp').dataset.val);
             const t2=d2.current.temperature_2m;
