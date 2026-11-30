@@ -30,16 +30,16 @@ LOCALITA = [
     },
     {
         "id": "ca_masera",
-        "nome": "Ca Masera",
+        "nome": "Ca' Masera",
         "icona": "🏔️",
         "lat": 44.3125,
         "lon": 10.7335,
         "alt": 820,
         "file": "ca-masera.html",
-        "ai_loc": "Ca Masera - Via Ponte Ercole 12, Lama Mocogno (Appennino Modenese, 820 m)",
+        "ai_loc": "Ca' Masera - Via Ponte Ercole 12, Lama Mocogno (Appennino Modenese, 820 m)",
         "ai_focus": "temperature, gelate, inversioni termiche in valle, vento, pioggia o quota neve",
         "wc_list": [
-            ("meteoblue • Webcam Lama Mocogno / Ponte Ercole", "https://www.meteoblue.com/it/tempo/webcams/lama-mocogno_italia_3175208"),
+            ("meteoblue • Webcam Ca' Masera / Ponte Ercole", "https://www.meteoblue.com/it/tempo/webcams/lama-mocogno_italia_3175208"),
             ("Appennino Modenese • Webcam Live", "https://www.appenninomodenese.net/webcam/"),
         ],
     },
@@ -328,22 +328,24 @@ def crea_pagina(loc, altri_dati):
     # Precipitazioni orarie 48h: SOLO ECMWF per il grafico combinato
     prec_48 = [round(x or 0, 1) for x in h.get("precipitation_ecmwf_ifs025", [0]*48)[:48]]
 
-    # Confronto live Pianura vs Appennino
+    # Confronto live Pianura vs Appennino (usando json.dumps per gestire l'apostrofo in Ca' Masera in sicurezza)
     altra_loc = next((x for x in LOCALITA if x["id"] != loc["id"]), None)
     confronto_js = ""
     confronto_html = ""
     if altra_loc:
+        altro_nome_js = json.dumps(altra_loc["nome"])
         confronto_html = f"<div class='cmp-bar' id='cmp-box'>⚖️ Confronto live con <b>{altra_loc['nome']}</b>: calcolo in corso...</div>"
         confronto_js = f"""
         fetch("{BASE_API}?latitude={altra_loc['lat']}&longitude={altra_loc['lon']}&current=temperature_2m&timezone=Europe%2FRome")
         .then(r=>r.json()).then(d2=>{{
             const t1=parseFloat(document.getElementById('tp').dataset.val);
             const t2=d2.current.temperature_2m;
+            const altroNome={altro_nome_js};
             if(!isNaN(t1)){{
                 const diff=Math.round((t2-t1)*10)/10;
                 const segno=diff>0?'+':'';
                 const inv=(locAlt < {altra_loc['alt']} && diff > 0) ? ' • ⚠️ <b>Inversione termica in atto!</b>' : (locAlt > {altra_loc['alt']} && diff < 0) ? ' • ⚠️ <b>Inversione termica in atto!</b>' : '';
-                document.getElementById('cmp-box').innerHTML=`⚖️ <b>{altra_loc['nome']}</b> (${{Math.round(t2*10)/10}}°): scarto <b>${{segno}}${{diff}}°</b>${{inv}}`;
+                document.getElementById('cmp-box').innerHTML=`⚖️ <b>${{altroNome}}</b> (${{Math.round(t2*10)/10}}°): scarto <b>${{segno}}${{diff}}°</b>${{inv}}`;
             }}
         }}).catch(()=>{{document.getElementById('cmp-box').style.display='none'}});
         """
