@@ -174,14 +174,9 @@ def testo_ai(loc, d, h, ora_agg):
             f"({d['precipitation_sum_icon_seamless'][i]}mm){extra}"
         )
     prompt = (
-        f"Sei un meteorologo. Analizza questi dati per {loc['ai_loc']} (5 giorni):
-" + "
-".join(righe) +
-        '
-Rispondi SOLO con 2 tag <p> HTML (max 115 parole totali, niente markdown):
-'
-        '1. <p style="margin:0 0 8px 0;"><strong>Analisi tecnica:</strong> confronto sinottico ECMWF, GFS, ICON (pressione, Z500, avvezioni).</p>
-'
+        f"Sei un meteorologo. Analizza questi dati per {loc['ai_loc']} (5 giorni):\n" + "\n".join(righe) +
+        '\nRispondi SOLO con 2 tag <p> HTML (max 115 parole totali, niente markdown):\n'
+        '1. <p style="margin:0 0 8px 0;"><strong>Analisi tecnica:</strong> confronto sinottico ECMWF, GFS, ICON (pressione, Z500, avvezioni).</p>\n'
         f'2. <p style="margin:0;background:#f8fafc;padding:8px;border-radius:8px;"><strong>In parole povere, che tempo farà?</strong> sintesi pratica ({loc["ai_focus"]}).</p>'
     )
     client = genai.Client(api_key=key)
