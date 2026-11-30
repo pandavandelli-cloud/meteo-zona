@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 import json
 import os
 import time
@@ -6,9 +7,10 @@ import pandas as pd
 import requests
 from google import genai
 
+TZ = ZoneInfo("Europe/Rome")
 STORICO_FILE = "storico_meteo.csv"
 BASE_API = "https://api.open-meteo.com/v1/forecast"
-HEADERS = {"User-Agent": "MeteoMultiZonaApp/2.7"}
+HEADERS = {"User-Agent": "MeteoMultiZonaApp/3.0"}
 
 LOCALITA = [
     {
@@ -17,9 +19,10 @@ LOCALITA = [
         "icona": "📍",
         "lat": 44.598,
         "lon": 10.695,
+        "alt": 95,
         "file": "index.html",
-        "ai_loc": "Scandiano (Emilia-Romagna, pedecollina)",
-        "ai_focus": "temperature, nebbie o sole, vento, precipitazioni",
+        "ai_loc": "Scandiano (Emilia-Romagna, pedecollina, 95 m)",
+        "ai_focus": "temperature, nebbie o inversioni termiche, sole, vento, precipitazioni",
         "wc_list": [
             ("meteoblue • Webcam Scandiano", "https://www.meteoblue.com/it/tempo/webcams/scandiano_italia_3166989"),
         ],
@@ -30,9 +33,10 @@ LOCALITA = [
         "icona": "🏔️",
         "lat": 44.307,
         "lon": 10.731,
+        "alt": 840,
         "file": "lama-mocogno.html",
         "ai_loc": "Lama Mocogno (Appennino Modenese, 840 m)",
-        "ai_focus": "temperature, gelate, vento, pioggia o neve",
+        "ai_focus": "temperature, gelate, vento, pioggia o quota neve",
         "wc_list": [
             ("meteoblue • Webcam Lama Mocogno", "https://www.meteoblue.com/it/tempo/webcams/lama-mocogno_italia_3175208"),
         ],
@@ -42,27 +46,37 @@ LOCALITA = [
 GIORNI = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"]
 
 
+def get_with_retry(url, params, retries=4):
+    for i in range(retries):
+        try:
+            r = requests.get(url, params=params, headers=HEADERS, timeout=(15, 30))
+            r.raise_for_status()
+            return r.json()
+        except requests.exceptions.RequestException as e:
+            print(f"Errore tentativo {i+1}/{retries}: {e}", flush=True)
+            if i == retries - 1:
+                raise
+            time.sleep(3 * (i + 1))
+
+
 def scarica_modelli(lat, lon):
+    print(f"Scarico modelli ({lat},{lon})...", flush=True)
     params = {
         "latitude": lat,
         "longitude": lon,
         "daily": ["weather_code", "temperature_2m_max", "temperature_2m_min", "precipitation_sum"],
-        "hourly": ["temperature_2m", "pressure_msl", "geopotential_height_500hPa"],
+        "hourly": [
+            "temperature_2m",
+            "precipitation",
+            "pressure_msl",
+            "geopotential_height_500hPa",
+            "freezing_level_height",
+        ],
         "models": ["ecmwf_ifs025", "gfs_seamless", "icon_seamless"],
         "timezone": "Europe/Rome",
         "forecast_days": 5,
     }
-    for i in range(4):
-        try:
-            print(f"Scarico modelli ({lat},{lon}) - tentativo {i+1}/4", flush=True)
-            r = requests.get(BASE_API, params=params, headers=HEADERS, timeout=(15, 30))
-            r.raise_for_status()
-            return r.json()
-        except requests.exceptions.RequestException as e:
-            print(f"Errore tentativo {i+1}: {e}", flush=True)
-            if i == 3:
-                raise
-            time.sleep(4)
+    return get_with_retry(BASE_API, params)
 
 
 def giorno_str(data_s, idx):
@@ -98,27 +112,76 @@ def icona_meteo(c):
     return "🌤️", "Variabile"
 
 
-def testo_ai(loc, d, h):
+def calcola_allerte(loc, d, h):
+    allerte = []
+    tmin_oggi = min(
+        d["temperature_2m_min_ecmwf_ifs025"][0],
+        d["temperature_2m_min_gfs_seamless"][0],
+        d["temperature_2m_min_icon_seamless"][0],
+    )
+    tmin_dom = min(
+        d["temperature_2m_min_ecmwf_ifs025"][1],
+        d["temperature_2m_min_gfs_seamless"][1],
+        d["temperature_2m_min_icon_seamless"][1],
+    )
+    if tmin_oggi <= 0.5 or tmin_dom <= 0.5:
+        t_ref = min(tmin_oggi, tmin_dom)
+        allerte.append(("❄️", f"Rischio gelata ({t_ref:.1f}°)", "al-ice"))
+
+    prec_24 = [x for x in h.get("precipitation_ecmwf_ifs025", [])[:24] if x is not None]
+    if sum(prec_24) >= 15:
+        allerte.append(("🌧️", f"Piogge abbondanti nelle 24h (~{round(sum(prec_24))} mm)", "al-rain"))
+
+    zt_24 = [x for x in h.get("freezing_level_height_gfs_seamless", [])[:24] if x is not None]
+    if zt_24 and loc["alt"] >= 600:
+        zt_min = round(min(zt_24))
+        if zt_min <= loc["alt"] + 250 and sum(prec_24) > 0.5:
+            allerte.append(("🌨️", f"Quota neve bassa (0°C fino a {zt_min} m)", "al-snow"))
+
+    if not allerte:
+        return ""
+    badges = "".join(f"<span class='al-badge {cls}'>{ic} {txt}</span>" for ic, txt, cls in allerte)
+    return f"<div class='al-bar'>{badges}</div>"
+
+
+def testo_ai(loc, d, h, ora_agg):
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
         return ""
     righe = []
     for i in range(5):
         s, e = i * 24, (i + 1) * 24
+        pe = [x for x in h.get("pressure_msl_ecmwf_ifs025", [])[s:e] if x is not None]
         pg = [x for x in h.get("pressure_msl_gfs_seamless", [])[s:e] if x is not None]
+        ze = [x for x in h.get("geopotential_height_500hPa_ecmwf_ifs025", [])[s:e] if x is not None]
         zg = [x for x in h.get("geopotential_height_500hPa_gfs_seamless", [])[s:e] if x is not None]
-        extra = f" | P:{round(sum(pg)/len(pg))}hPa" if pg else ""
-        extra += f" Z500:{round(sum(zg)/len(zg))}m" if zg else ""
+        zt = [x for x in h.get("freezing_level_height_gfs_seamless", [])[s:e] if x is not None]
+
+        sinottica = []
+        if pe and pg:
+            sinottica.append(f"P(EC/GFS):{round(sum(pe)/len(pe))}/{round(sum(pg)/len(pg))}hPa")
+        if ze and zg:
+            sinottica.append(f"Z500(EC/GFS):{round(sum(ze)/len(ze))}/{round(sum(zg)/len(zg))}m")
+        if zt and loc["alt"] >= 500:
+            sinottica.append(f"ZeroTermico:{round(min(zt))}-{round(max(zt))}m")
+        extra = " | " + " ".join(sinottica) if sinottica else ""
+
         righe.append(
             f"- {d['time'][i]}: ECMWF {d['temperature_2m_min_ecmwf_ifs025'][i]}/{d['temperature_2m_max_ecmwf_ifs025'][i]}° "
             f"({d['precipitation_sum_ecmwf_ifs025'][i]}mm), GFS {d['temperature_2m_min_gfs_seamless'][i]}/"
             f"{d['temperature_2m_max_gfs_seamless'][i]}° ({d['precipitation_sum_gfs_seamless'][i]}mm), "
-            f"ICON {d['temperature_2m_min_icon_seamless'][i]}/{d['temperature_2m_max_icon_seamless'][i]}°{extra}"
+            f"ICON {d['temperature_2m_min_icon_seamless'][i]}/{d['temperature_2m_max_icon_seamless'][i]}° "
+            f"({d['precipitation_sum_icon_seamless'][i]}mm){extra}"
         )
     prompt = (
-        f"Sei un meteorologo. Analizza questi dati per {loc['ai_loc']} (5 giorni):\n" + "\n".join(righe) +
-        '\nRispondi SOLO con 2 tag <p> HTML (max 110 parole totali, niente markdown):\n'
-        '1. <p style="margin:0 0 8px 0;"><strong>Analisi tecnica:</strong> confronto ECMWF, GFS, ICON (pressione, Z500, sinottica).</p>\n'
+        f"Sei un meteorologo. Analizza questi dati per {loc['ai_loc']} (5 giorni):
+" + "
+".join(righe) +
+        '
+Rispondi SOLO con 2 tag <p> HTML (max 115 parole totali, niente markdown):
+'
+        '1. <p style="margin:0 0 8px 0;"><strong>Analisi tecnica:</strong> confronto sinottico ECMWF, GFS, ICON (pressione, Z500, avvezioni).</p>
+'
         f'2. <p style="margin:0;background:#f8fafc;padding:8px;border-radius:8px;"><strong>In parole povere, che tempo farà?</strong> sintesi pratica ({loc["ai_focus"]}).</p>'
     )
     client = genai.Client(api_key=key)
@@ -126,16 +189,21 @@ def testo_ai(loc, d, h):
         try:
             res = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
             txt = res.text.replace("```html", "").replace("```", "").strip()
-            ora = datetime.now().strftime("%d/%m %H:%M")
-            return f'<div class="card" style="border-left:4px solid #1e3a8a;"><h2>🧭 ANALISI SINOTTICA <span class="muted">Agg. {ora}</span></h2><div class="ai-txt">{txt}</div></div>'
+            return f'<div class="card" style="border-left:4px solid #1e3a8a;"><h2>🧭 ANALISI SINOTTICA <span class="muted">Agg. {ora_agg}</span></h2><div class="ai-txt">{txt}</div></div>'
         except Exception as err:
             print(f"AI retry: {err}", flush=True)
             time.sleep(3)
     return ""
 
 
-def storico_modelli(loc_id, oggi, ieri, d, reale_tmax):
-    cols = ["localita", "data_previsione", "target_data", "ecmwf_tmax", "gfs_tmax", "icon_tmax", "reale_tmax"]
+def storico_modelli(loc_id, oggi, ieri, d, reale_tmax, reale_tmin, reale_rain):
+    cols = [
+        "localita", "data_previsione", "target_data",
+        "ecmwf_tmax", "gfs_tmax", "icon_tmax",
+        "ecmwf_tmin", "gfs_tmin", "icon_tmin",
+        "ecmwf_rain", "gfs_rain", "icon_rain",
+        "reale_tmax", "reale_tmin", "reale_rain",
+    ]
     row = {
         "localita": loc_id,
         "data_previsione": oggi,
@@ -143,18 +211,30 @@ def storico_modelli(loc_id, oggi, ieri, d, reale_tmax):
         "ecmwf_tmax": d["temperature_2m_max_ecmwf_ifs025"][1],
         "gfs_tmax": d["temperature_2m_max_gfs_seamless"][1],
         "icon_tmax": d["temperature_2m_max_icon_seamless"][1],
+        "ecmwf_tmin": d["temperature_2m_min_ecmwf_ifs025"][1],
+        "gfs_tmin": d["temperature_2m_min_gfs_seamless"][1],
+        "icon_tmin": d["temperature_2m_min_icon_seamless"][1],
+        "ecmwf_rain": d["precipitation_sum_ecmwf_ifs025"][1],
+        "gfs_rain": d["precipitation_sum_gfs_seamless"][1],
+        "icon_rain": d["precipitation_sum_icon_seamless"][1],
         "reale_tmax": None,
+        "reale_tmin": None,
+        "reale_rain": None,
     }
     if os.path.exists(STORICO_FILE):
         df = pd.read_csv(STORICO_FILE)
-        if "localita" not in df.columns:
-            df["localita"] = "scandiano"
+        for c in cols:
+            if c not in df.columns:
+                df[c] = "scandiano" if c == "localita" else None
     else:
         df = pd.DataFrame(columns=cols)
 
     m = (df["localita"] == loc_id) & (df["target_data"] == ieri)
     if m.any():
         df.loc[m, "reale_tmax"] = reale_tmax
+        df.loc[m, "reale_tmin"] = reale_tmin
+        df.loc[m, "reale_rain"] = reale_rain
+
     df = df[~((df["localita"] == loc_id) & (df["data_previsione"] == oggi))]
     df = pd.concat([df, pd.DataFrame([row])], ignore_index=True)
     df.to_csv(STORICO_FILE, index=False)
@@ -162,30 +242,44 @@ def storico_modelli(loc_id, oggi, ieri, d, reale_tmax):
     v = df[df["localita"] == loc_id].dropna(subset=["reale_tmax"])
     if len(v) == 0:
         return "<p class='muted'>Raccolta dati avviata oggi. Pagella disponibile da domani!</p>"
-    ee = (v["ecmwf_tmax"] - v["reale_tmax"]).abs().mean()
-    eg = (v["gfs_tmax"] - v["reale_tmax"]).abs().mean()
-    ei = (v["icon_tmax"] - v["reale_tmax"]).abs().mean()
+
+    def calc_stats(mod):
+        err_max = (v[f"{mod}_tmax"] - v["reale_tmax"]).abs().mean()
+        v_min = v.dropna(subset=[f"{mod}_tmin", "reale_tmin"])
+        err_min = (v_min[f"{mod}_tmin"] - v_min["reale_tmin"]).abs().mean() if len(v_min) else err_max
+        err_tot = (err_max + err_min) / 2
+        score = max(0, round(100 - err_tot * 10))
+        return score, err_max, err_min
+
+    se, emax_e, emin_e = calc_stats("ecmwf")
+    si, emax_i, emin_i = calc_stats("icon")
+    sg, emax_g, emin_g = calc_stats("gfs")
+
     return (
         "<div class='score-grid'>"
-        f"<div class='pill'><strong>ECMWF</strong><span>{max(0,round(100-ee*10))}%</span><small>err {ee:.1f}°</small></div>"
-        f"<div class='pill'><strong>ICON</strong><span>{max(0,round(100-ei*10))}%</span><small>err {ei:.1f}°</small></div>"
-        f"<div class='pill'><strong>GFS</strong><span>{max(0,round(100-eg*10))}%</span><small>err {eg:.1f}°</small></div>"
+        f"<div class='pill'><strong>ECMWF</strong><span>{se}%</span><small>Max ±{emax_e:.1f}° • Min ±{emin_e:.1f}°</small></div>"
+        f"<div class='pill'><strong>ICON</strong><span>{si}%</span><small>Max ±{emax_i:.1f}° • Min ±{emin_i:.1f}°</small></div>"
+        f"<div class='pill'><strong>GFS</strong><span>{sg}%</span><small>Max ±{emax_g:.1f}° • Min ±{emin_g:.1f}°</small></div>"
         "</div>"
     )
 
 
-def crea_pagina(loc):
+def crea_pagina(loc, altri_dati):
     print(f"=== {loc['nome']} ===", flush=True)
-    lat, lon = loc["lat"], loc["lon"]
-    res = scarica_modelli(lat, lon)
-    d, h = res["daily"], res["hourly"]
-    ai_html = testo_ai(loc, d, h)
+    now_it = datetime.now(TZ)
+    ora_agg = now_it.strftime("%d/%m %H:%M")
+    oggi = now_it.strftime("%Y-%m-%d")
+    ieri = (now_it - timedelta(days=1)).strftime("%Y-%m-%d")
 
-    ieri = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
-    oggi = datetime.now().strftime("%Y-%m-%d")
-    rp = requests.get(
+    lat, lon = loc["lat"], loc["lon"]
+    res = altri_dati[loc["id"]]
+    d, h = res["daily"], res["hourly"]
+    ai_html = testo_ai(loc, d, h, ora_agg)
+    allerte_html = calcola_allerte(loc, d, h)
+
+    rp = get_with_retry(
         BASE_API,
-        params={
+        {
             "latitude": lat,
             "longitude": lon,
             "daily": ["temperature_2m_max", "temperature_2m_min", "precipitation_sum"],
@@ -194,14 +288,12 @@ def crea_pagina(loc):
             "models": "best_match",
             "timezone": "Europe/Rome",
         },
-        headers=HEADERS,
-        timeout=(15, 30),
-    ).json()
+    )
     idx = rp["daily"]["time"].index(ieri)
     rtmax = rp["daily"]["temperature_2m_max"][idx]
     rtmin = rp["daily"]["temperature_2m_min"][idx]
     rrain = rp["daily"]["precipitation_sum"][idx]
-    pagella = storico_modelli(loc["id"], oggi, ieri, d, rtmax)
+    pagella = storico_modelli(loc["id"], oggi, ieri, d, rtmax, rtmin, rrain)
 
     tmax = [d["temperature_2m_max_ecmwf_ifs025"][0], d["temperature_2m_max_gfs_seamless"][0], d["temperature_2m_max_icon_seamless"][0]]
     tmin = [d["temperature_2m_min_ecmwf_ifs025"][0], d["temperature_2m_min_gfs_seamless"][0], d["temperature_2m_min_icon_seamless"][0]]
@@ -231,6 +323,36 @@ def crea_pagina(loc):
     for nome_w, url_w in loc["wc_list"]:
         wc_html += f"<a class='wc-btn' href='{url_w}' target='_blank' rel='noopener'>📷 {nome_w} ↗</a>"
 
+    # Media precipitazioni orarie 48h per il grafico combinato
+    prec_48 = []
+    for k in range(48):
+        vals = [
+            h.get("precipitation_ecmwf_ifs025", [0]*48)[k] or 0,
+            h.get("precipitation_gfs_seamless", [0]*48)[k] or 0,
+            h.get("precipitation_icon_seamless", [0]*48)[k] or 0,
+        ]
+        prec_48.append(round(sum(vals) / 3, 1))
+
+    # Dati seconda località per confronto live Pianura vs Appennino
+    altra_loc = next((x for x in LOCALITA if x["id"] != loc["id"]), None)
+    confronto_js = ""
+    confronto_html = ""
+    if altra_loc:
+        confronto_html = f"<div class='cmp-bar' id='cmp-box'>⚖️ Confronto live con <b>{altra_loc['nome']}</b>: calcolo in corso...</div>"
+        confronto_js = f"""
+        fetch("{BASE_API}?latitude={altra_loc['lat']}&longitude={altra_loc['lon']}&current=temperature_2m&timezone=Europe%2FRome")
+        .then(r=>r.json()).then(d2=>{{
+            const t1=parseFloat(document.getElementById('tp').dataset.val);
+            const t2=d2.current.temperature_2m;
+            if(!isNaN(t1)){{
+                const diff=Math.round((t2-t1)*10)/10;
+                const segno=diff>0?'+':'';
+                const inv=(locAlt < {altra_loc['alt']} && diff > 0) ? ' • ⚠️ <b>Inversione termica in atto!</b>' : (locAlt > {altra_loc['alt']} && diff < 0) ? ' • ⚠️ <b>Inversione termica in atto!</b>' : '';
+                document.getElementById('cmp-box').innerHTML=`⚖️ <b>{altra_loc['nome']}</b> (${{Math.round(t2*10)/10}}°): scarto <b>${{segno}}${{diff}}°</b>${{inv}}`;
+            }}
+        }}).catch(()=>{{document.getElementById('cmp-box').style.display='none'}});
+        """
+
     nav = "<div class='nav'>" + "".join(f"<a href='{x['file']}' class='nt {'act' if x['id']==loc['id'] else ''}'>{x['icona']} {x['nome']}</a>" for x in LOCALITA) + "</div>"
     svg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231e3a8a'/%3E%3Ccircle cx='70' cy='72' r='30' fill='%23facc15'/%3E%3Cpath d='M125 125H62c-15 0-27-11-27-26 0-13 10-24 23-26 5-16 20-27 37-27 21 0 38 17 38 38 0 2 0 4-1 6 11 3 19 13 19 25 0 14-12 26-26 26z' fill='%23fff'/%3E%3C/svg%3E"
 
@@ -244,28 +366,37 @@ def crea_pagina(loc):
 *{{box-sizing:border-box}}body{{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#eef2f6;color:#1e293b;margin:0;padding:10px}}
 .c{{max-width:820px;margin:0 auto}}.nav{{display:flex;gap:8px;margin-bottom:10px;background:#dde4ee;padding:4px;border-radius:12px}}
 .nt{{flex:1;text-align:center;text-decoration:none;padding:11px 8px;border-radius:9px;font-size:.98rem;font-weight:800;color:#475569;transition:all .15s}}.nt.act{{background:#fff;color:#1e3a8a;box-shadow:0 2px 6px rgba(0,0,0,.1)}}
-.hero{{background:linear-gradient(135deg,#1e3a8a,#3b82f6);color:#fff;border-radius:12px;padding:7px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}}
-.hl{{display:flex;align-items:center;gap:8px}}.nic{{font-size:1.5rem}}.ntm{{font-size:1.4rem;font-weight:800}}.hloc{{font-size:.85rem;font-weight:700}}.hsub{{font-size:.68rem;opacity:.9}}
-.hr{{text-align:right;font-size:.72rem;line-height:1.3}}.aff{{display:inline-block;background:{aff_c};padding:1px 6px;border-radius:5px;font-weight:600;font-size:.68rem}}
+.hero{{background:linear-gradient(135deg,#1e3a8a,#3b82f6);color:#fff;border-radius:12px;padding:9px 12px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}}
+.hl{{display:flex;align-items:center;gap:8px}}.nic{{font-size:1.6rem}}.ntm{{font-size:1.5rem;font-weight:800}}.hloc{{font-size:.88rem;font-weight:700}}.hsub{{font-size:.68rem;opacity:.9}}
+.hr{{text-align:right;font-size:.72rem;line-height:1.35}}.aff{{display:inline-block;background:{aff_c};padding:1px 6px;border-radius:5px;font-weight:600;font-size:.68rem}}
+.rf-btn{{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:6px;padding:2px 7px;font-size:.68rem;font-weight:700;cursor:pointer;margin-left:4px}}
+.cmp-bar{{background:#fff;border-radius:10px;padding:7px 12px;margin-bottom:8px;font-size:.78rem;color:#334155;box-shadow:0 1px 4px rgba(0,0,0,.04);border-left:3px solid #3b82f6}}
+.al-bar{{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}}
+.al-badge{{padding:5px 10px;border-radius:8px;font-size:.76rem;font-weight:700;display:inline-flex;align-items:center;gap:4px}}
+.al-ice{{background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc}}
+.al-rain{{background:#fef3c7;color:#b45309;border:1px solid #fcd34d}}
+.al-snow{{background:#f3e8ff;color:#6b21a8;border:1px solid #d8b4fe}}
 .card,details{{background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:10px;box-shadow:0 2px 6px rgba(0,0,0,.04)}}
 details{{padding:0;overflow:hidden}}summary{{list-style:none;padding:15px 16px;font-size:1.02rem;font-weight:800;color:#1e3a8a;cursor:pointer;display:flex;justify-content:space-between;align-items:center;user-select:none}}
 summary::-webkit-details-marker{{display:none}}.hint{{font-size:.78rem;font-weight:700;color:#1e40af;background:#eff6ff;padding:5px 12px;border-radius:99px}}.ab{{padding:13px 15px;border-top:1px solid #f1f5f9}}
 h2{{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:space-between;align-items:center}}.muted{{font-size:.72rem;font-weight:400;color:#64748b}}.ai-txt{{font-size:.84rem;line-height:1.45}}
-.hs{{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px}}.hc{{min-width:68px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:7px 4px;text-align:center;flex-shrink:0}}
-.ht{{font-size:.75rem;font-weight:700;color:#475569}}.hi{{font-size:1.25rem;margin:3px 0}}.htp{{font-size:.95rem;font-weight:800}}.hrn{{font-size:.68rem;color:#0284c7;font-weight:600;min-height:12px}}.hwd{{font-size:.65rem;color:#64748b}}
+.hs{{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px}}.hc{{min-width:72px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:7px 4px;text-align:center;flex-shrink:0}}
+.ht{{font-size:.75rem;font-weight:700;color:#475569}}.hi{{font-size:1.25rem;margin:3px 0}}.htp{{font-size:.95rem;font-weight:800}}.hrn{{font-size:.68rem;color:#0284c7;font-weight:600;min-height:13px}}.hwd{{font-size:.64rem;color:#64748b;margin-top:2px}}
 #rmap{{width:100%;height:260px;border-radius:10px;background:#e2e8f0;z-index:1}}.rctrl{{display:flex;justify-content:space-between;align-items:center;margin:8px 0 12px;background:#f8fafc;padding:7px 10px;border-radius:8px;border:1px solid #e2e8f0}}
 .rbtn{{background:#1e3a8a;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:.8rem;font-weight:700;cursor:pointer}}
 .wcg{{display:grid;grid-template-columns:1fr;gap:8px}}
 .wc-btn{{display:block;text-decoration:none;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-weight:700;font-size:.88rem;padding:13px;border-radius:10px;text-align:center}}
-.drow{{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #f1f5f9}}.drow:last-child{{border:0;padding-bottom:0}}
+.drow{{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #f1f5f9}}.drow:last-child{{border:0;padding-bottom:0}}
 .dl{{display:flex;align-items:center;gap:6px;min-width:132px}}.dic{{font-size:1.2rem;width:22px;text-align:center}}.dl b{{font-size:.82rem}}.sub{{font-weight:400;color:#64748b;font-size:.74rem}}.dds{{font-size:.7rem;color:#475569;line-height:1.1}}
 .rp{{background:#f1f5f9;color:#64748b;padding:0 4px;border-radius:4px;font-size:.65rem}}.rp.on{{background:#e0f2fe;color:#0369a1;font-weight:600}}
 .dm{{display:flex;gap:4px;flex-wrap:nowrap}}.mb{{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:2px 5px;text-align:center;font-size:.74rem;min-width:58px}}.mb span{{display:block;font-size:.55rem;font-weight:700;color:#64748b;line-height:1.1}}
 .c1{{color:#0284c7}}.c2{{color:#ea580c}}.ieri{{background:#f8fafc;padding:8px 10px;border-radius:8px;font-size:.84rem;margin-bottom:8px;border-left:3px solid #3b82f6}}
-.score-grid{{display:flex;gap:8px}}.pill{{flex:1;background:#eff6ff;border-radius:8px;padding:7px;text-align:center}}.pill strong{{display:block;font-size:.7rem;color:#1e40af}}.pill span{{display:block;font-size:1.1rem;font-weight:800;color:#1d4ed8}}.pill small{{font-size:.7rem;color:#475569}}
+.score-grid{{display:flex;gap:8px}}.pill{{flex:1;background:#eff6ff;border-radius:8px;padding:7px;text-align:center}}.pill strong{{display:block;font-size:.72rem;color:#1e40af}}.pill span{{display:block;font-size:1.1rem;font-weight:800;color:#1d4ed8}}.pill small{{font-size:.65rem;color:#475569;display:block}}
 </style></head><body><div class="c">{nav}
-<div class="hero"><div class="hl"><div class="nic" id="ic">🌤️</div><div class="ntm" id="tp">--°</div><div><div class="hloc">{loc['nome']} • <span id="ds" style="font-weight:400">Live</span></div><div class="hsub">Modelli {datetime.now().strftime("%d/%m %H:%M")} • <span id="ol">agg...</span></div></div></div>
+<div class="hero"><div class="hl"><div class="nic" id="ic">🌤️</div><div class="ntm" id="tp">--°</div><div><div class="hloc">{loc['nome']} • <span id="ds" style="font-weight:400">Live</span></div><div class="hsub">Modelli {ora_agg} • <span id="ol">agg...</span> <button class="rf-btn" onclick="caricaLive()">↻</button></div></div></div>
 <div class="hr"><div>Min <b>{round(sum(tmin)/3,1)}°</b> / Max <b>{round(sum(tmax)/3,1)}°</b> • UR <b><span id="ur">--</span>%</b></div><div class="aff">{aff_t}</div></div></div>
+{confronto_html}
+{allerte_html}
 {ai_html}
 <div class="card"><h2>⏱️ PROSSIME 24 ORE <span class="muted">🟢 Asciutto • 🔴 Pioggia</span></h2><div class="hs" id="ho">Caricamento...</div></div>
 <div class="card"><h2>📅 PREVISIONE 5 GIORNI <span class="muted">Min / Max</span></h2>{giorni_html}</div>
@@ -273,10 +404,11 @@ h2{{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:s
 <div id="rmap"></div><div class="rctrl"><button class="rbtn" id="rbtn">⏸ Pausa</button><span id="rtm" style="font-size:.78rem;font-weight:700">Caricamento radar...</span></div>
 <div class="wcg">{wc_html}</div></div></details>
 <details id="a2"><summary><span>📈 Grafico 48h & 🏆 Pagella Modelli</span><span class="hint">Apri ▼</span></summary><div class="ab">
-<canvas id="ch" height="135" style="margin-bottom:14px"></canvas>
+<canvas id="ch" height="150" style="margin-bottom:14px"></canvas>
 <div class="ieri"><b>Ieri ({ieri[8:10]}/{ieri[5:7]}):</b> Min <b class="c1">{rtmin}°</b> / Max <b class="c2">{rtmax}°</b> • Pioggia: <b>{rrain}mm</b></div>{pagella}</div></details>
 </div>
 <script>
+const locAlt = {loc['alt']};
 let rInit=false,rPlay=true;
 document.getElementById('a1').addEventListener('toggle',e=>{{
   e.target.querySelector('.hint').textContent=e.target.open?'Chiudi ▲':'Apri ▼';
@@ -295,26 +427,66 @@ document.getElementById('a1').addEventListener('toggle',e=>{{
 let cInit=false;
 document.getElementById('a2').addEventListener('toggle',e=>{{
   e.target.querySelector('.hint').textContent=e.target.open?'Chiudi ▲':'Apri ▼';
-  if(e.target.open&&!cInit){{cInit=true;new Chart(document.getElementById('ch'),{{type:'line',data:{{labels:{json.dumps([t.split("T")[1] for t in h["time"][:48]])},datasets:[{{label:'ECMWF',data:{json.dumps(h["temperature_2m_ecmwf_ifs025"][:48])},borderColor:'#2563eb',tension:.3,pointRadius:1}},{{label:'GFS',data:{json.dumps(h["temperature_2m_gfs_seamless"][:48])},borderColor:'#ea580c',tension:.3,pointRadius:1}},{{label:'ICON',data:{json.dumps(h["temperature_2m_icon_seamless"][:48])},borderColor:'#16a34a',tension:.3,pointRadius:1}}]}},options:{{responsive:true}}}})}}
+  if(e.target.open&&!cInit){{
+    cInit=true;
+    new Chart(document.getElementById('ch'),{{
+      type:'line',
+      data:{{
+        labels:{json.dumps([t.split("T")[1] for t in h["time"][:48]])},
+        datasets:[
+          {{label:'ECMWF °C',data:{json.dumps(h["temperature_2m_ecmwf_ifs025"][:48])},borderColor:'#2563eb',backgroundColor:'#2563eb',tension:.3,pointRadius:1,yAxisID:'y'}},
+          {{label:'GFS °C',data:{json.dumps(h["temperature_2m_gfs_seamless"][:48])},borderColor:'#ea580c',backgroundColor:'#ea580c',tension:.3,pointRadius:1,yAxisID:'y'}},
+          {{label:'ICON °C',data:{json.dumps(h["temperature_2m_icon_seamless"][:48])},borderColor:'#16a34a',backgroundColor:'#16a34a',tension:.3,pointRadius:1,yAxisID:'y'}},
+          {{type:'bar',label:'Pioggia mm',data:{json.dumps(prec_48)},backgroundColor:'rgba(14,165,233,0.35)',borderColor:'#0284c7',borderWidth:1,yAxisID:'y1'}}
+        ]
+      }},
+      options:{{
+        responsive:true,
+        interaction:{{mode:'index',intersect:false}},
+        scales:{{
+          y:{{type:'linear',position:'left',title:{{display:true,text:'Temp °C'}}}},
+          y1:{{type:'linear',position:'right',min:0,suggestedMax:5,grid:{{drawOnChartArea:false}},title:{{display:true,text:'mm'}}}}
+        }}
+      }}
+    }});
+  }}
 }});
 const mi=c=>c===0?['☀️','Sereno']:[1,2].includes(c)?['⛅','Poco nuv.']:c===3?['☁️','Nuvoloso']:[45,48].includes(c)?['🌫️','Nebbia']:[51,53,55,56,57].includes(c)?['🌦️','Pioviggine']:[61,63,65,66,67,80,81,82].includes(c)?['🌧️','Pioggia']:[71,73,75,77,85,86].includes(c)?['❄️','Neve']:[95,96,99].includes(c)?['⛈️','Temporale']:['🌤️','Variabile'];
-fetch("{BASE_API}?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m&forecast_days=2&timezone=Europe%2FRome").then(r=>r.json()).then(d=>{{
-  const c=d.current,info=mi(c.weather_code);
-  document.getElementById('tp').textContent=Math.round(c.temperature_2m*10)/10+'°';document.getElementById('ic').textContent=info[0];document.getElementById('ds').textContent=info[1];document.getElementById('ur').textContent=c.relative_humidity_2m;document.getElementById('ol').textContent='ore '+c.time.split('T')[1];
-  const h=d.hourly;let s=h.time.findIndex(t=>t.startsWith(c.time.slice(0,13)));if(s<0)s=0;
-  const wet=[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99];let out='';
-  for(let i=s;i<Math.min(s+24,h.time.length);i++){{
-    const o=h.time[i].slice(11,16),g=(i>s&&o==='00:00')?h.time[i].slice(8,10)+'/'+h.time[i].slice(5,7):o,cd=h.weather_code[i],pr=h.precipitation[i]||0,wn=Math.round(h.wind_speed_10m[i]||0);
-    const bg=(pr>0||wet.includes(cd))?'background:#fee2e2;border-color:#fca5a5':([0,1,2,3].includes(cd)&&wn<28?'background:#dcfce7;border-color:#86efac':'');
-    out+=`<div class="hc" style="${{bg}}"><div class="ht">${{g}}</div><div class="hi">${{mi(cd)[0]}}</div><div class="htp">${{Math.round(h.temperature_2m[i])}}°</div><div class="hrn">${{pr>0?'💧'+pr+'mm':''}}</div><div class="hwd">💨${{wn}}km/h</div></div>`;
-  }}
-  document.getElementById('ho').innerHTML=out;
-}});
+const windDir=deg=>{{if(deg===null||deg===undefined)return '';const dirs=['N','NE','E','SE','S','SO','O','NO'];return dirs[Math.round(deg/45)%8];}};
+function caricaLive(){{
+  document.getElementById('ol').textContent='agg...';
+  fetch("{BASE_API}?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,freezing_level_height&forecast_days=2&timezone=Europe%2FRome&_="+Date.now())
+  .then(r=>r.json()).then(d=>{{
+    const c=d.current,info=mi(c.weather_code);
+    const tpEl=document.getElementById('tp');
+    tpEl.textContent=Math.round(c.temperature_2m*10)/10+'°';
+    tpEl.dataset.val=c.temperature_2m;
+    document.getElementById('ic').textContent=info[0];
+    document.getElementById('ds').textContent=info[1];
+    document.getElementById('ur').textContent=c.relative_humidity_2m;
+    document.getElementById('ol').textContent='ore '+c.time.split('T')[1];
+    const h=d.hourly;let s=h.time.findIndex(t=>t.startsWith(c.time.slice(0,13)));if(s<0)s=0;
+    const wet=[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99];let out='';
+    for(let i=s;i<Math.min(s+24,h.time.length);i++){{
+      const o=h.time[i].slice(11,16),g=(i>s&&o==='00:00')?h.time[i].slice(8,10)+'/'+h.time[i].slice(5,7):o,cd=h.weather_code[i],pr=h.precipitation[i]||0,wn=Math.round(h.wind_speed_10m[i]||0),wd=windDir(h.wind_direction_10m[i]);
+      const zt=h.freezing_level_height?Math.round(h.freezing_level_height[i]):null;
+      const isSnow=(zt!==null && zt<=locAlt+150 && pr>0);
+      const bg=(pr>0||wet.includes(cd))?'background:#fee2e2;border-color:#fca5a5':([0,1,2,3].includes(cd)&&wn<28?'background:#dcfce7;border-color:#86efac':'');
+      const rainTxt=pr>0?(isSnow?'❄️':'💧')+pr+'mm':(locAlt>=600&&zt?'0°:'+zt+'m':'');
+      out+=`<div class="hc" style="${{bg}}"><div class="ht">${{g}}</div><div class="hi">${{mi(cd)[0]}}</div><div class="htp">${{Math.round(h.temperature_2m[i])}}°</div><div class="hrn">${{rainTxt}}</div><div class="hwd">💨${{wn}} ${{wd}}</div></div>`;
+    }}
+    document.getElementById('ho').innerHTML=out;
+    {confronto_js}
+  }});
+}}
+caricaLive();
 </script></body></html>"""
     with open(loc["file"], "w", encoding="utf-8") as f:
         f.write(html)
     print(f"OK {loc['file']}", flush=True)
 
 
-for loc in LOCALITA:
-    crea_pagina(loc)
+if __name__ == "__main__":
+    dati_modelli = {loc["id"]: scarica_modelli(loc["lat"], loc["lon"]) for loc in LOCALITA}
+    for loc in LOCALITA:
+        crea_pagina(loc, dati_modelli)
