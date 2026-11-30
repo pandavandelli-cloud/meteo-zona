@@ -48,17 +48,28 @@ LOCALITA = [
 GIORNI = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"]
 
 
-def get_with_retry(url, params, retries=4):
+import socket
+import urllib3.util.connection as urllib3_cn
+
+def _allowed_gai_family():
+    return socket.AF_INET
+
+# Forza IPv4 per evitare timeout SSL/handshake su IPv6 nei runner GitHub Actions verso Cloudflare/Open-Meteo
+urllib3_cn.allowed_gai_family = _allowed_gai_family
+
+def get_with_retry(url, params, retries=5):
+    session = requests.Session()
+    session.headers.update(HEADERS)
     for i in range(retries):
         try:
-            r = requests.get(url, params=params, headers=HEADERS, timeout=(15, 30))
+            r = session.get(url, params=params, timeout=(25, 45))
             r.raise_for_status()
             return r.json()
         except requests.exceptions.RequestException as e:
             print(f"Errore tentativo {i+1}/{retries}: {e}", flush=True)
             if i == retries - 1:
                 raise
-            time.sleep(3 * (i + 1))
+            time.sleep(5 * (i + 1))
 
 
 def scarica_modelli(lat, lon):
