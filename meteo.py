@@ -2,9 +2,11 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 import json
 import os
+import socket
 import time
 import pandas as pd
 import requests
+import urllib3.util.connection as urllib3_cn
 from google import genai
 
 TZ = ZoneInfo("Europe/Rome")
@@ -48,14 +50,13 @@ LOCALITA = [
 GIORNI = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"]
 
 
-import socket
-import urllib3.util.connection as urllib3_cn
-
 def _allowed_gai_family():
     return socket.AF_INET
 
+
 # Forza IPv4 per evitare timeout SSL/handshake su IPv6 nei runner GitHub Actions verso Cloudflare/Open-Meteo
 urllib3_cn.allowed_gai_family = _allowed_gai_family
+
 
 def get_with_retry(url, params, retries=5):
     session = requests.Session()
