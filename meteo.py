@@ -10,7 +10,7 @@ from google import genai
 TZ = ZoneInfo("Europe/Rome")
 STORICO_FILE = "storico_meteo.csv"
 BASE_API = "https://api.open-meteo.com/v1/forecast"
-HEADERS = {"User-Agent": "MeteoMultiZonaApp/3.0"}
+HEADERS = {"User-Agent": "MeteoMultiZonaApp/4.0"}
 
 LOCALITA = [
     {
@@ -25,6 +25,7 @@ LOCALITA = [
         "ai_focus": "temperature, nebbie o inversioni termiche, sole, vento, precipitazioni",
         "wc_list": [
             ("meteoblue • Webcam Scandiano", "https://www.meteoblue.com/it/tempo/webcams/scandiano_italia_3166989"),
+            ("Windy • Webcam & Mappa Scandiano", "https://www.windy.com/it/-Webcam/Italia/Emilia-Romagna/Scandiano/webcams/1450284965?44.598,10.695,11"),
         ],
     },
     {
@@ -39,6 +40,7 @@ LOCALITA = [
         "ai_focus": "temperature, gelate, vento, pioggia o quota neve",
         "wc_list": [
             ("meteoblue • Webcam Lama Mocogno", "https://www.meteoblue.com/it/tempo/webcams/lama-mocogno_italia_3175208"),
+            ("Appennino Modenese • Webcam Live", "https://www.appenninomodenese.net/webcam/"),
         ],
     },
 ]
@@ -114,16 +116,8 @@ def icona_meteo(c):
 
 def calcola_allerte(loc, d, h):
     allerte = []
-    tmin_oggi = min(
-        d["temperature_2m_min_ecmwf_ifs025"][0],
-        d["temperature_2m_min_gfs_seamless"][0],
-        d["temperature_2m_min_icon_seamless"][0],
-    )
-    tmin_dom = min(
-        d["temperature_2m_min_ecmwf_ifs025"][1],
-        d["temperature_2m_min_gfs_seamless"][1],
-        d["temperature_2m_min_icon_seamless"][1],
-    )
+    tmin_oggi = d["temperature_2m_min_ecmwf_ifs025"][0]
+    tmin_dom = d["temperature_2m_min_ecmwf_ifs025"][1]
     if tmin_oggi <= 0.5 or tmin_dom <= 0.5:
         t_ref = min(tmin_oggi, tmin_dom)
         allerte.append(("❄️", f"Rischio gelata ({t_ref:.1f}°)", "al-ice"))
@@ -162,7 +156,7 @@ def testo_ai(loc, d, h, ora_agg):
             sinottica.append(f"P(EC/GFS):{round(sum(pe)/len(pe))}/{round(sum(pg)/len(pg))}hPa")
         if ze and zg:
             sinottica.append(f"Z500(EC/GFS):{round(sum(ze)/len(ze))}/{round(sum(zg)/len(zg))}m")
-        if zt and loc["alt"] >= 500:
+        if zt:
             sinottica.append(f"ZeroTermico:{round(min(zt))}-{round(max(zt))}m")
         extra = " | " + " ".join(sinottica) if sinottica else ""
 
@@ -290,9 +284,9 @@ def crea_pagina(loc, altri_dati):
     rrain = rp["daily"]["precipitation_sum"][idx]
     pagella = storico_modelli(loc["id"], oggi, ieri, d, rtmax, rtmin, rrain)
 
-    tmax = [d["temperature_2m_max_ecmwf_ifs025"][0], d["temperature_2m_max_gfs_seamless"][0], d["temperature_2m_max_icon_seamless"][0]]
-    tmin = [d["temperature_2m_min_ecmwf_ifs025"][0], d["temperature_2m_min_gfs_seamless"][0], d["temperature_2m_min_icon_seamless"][0]]
-    sp = max(tmax) - min(tmax)
+    # Affidabilità calcolata sullo scarto dei 3 modelli, mentre i valori mostrati sono SOLO ECMWF
+    tmax_all = [d["temperature_2m_max_ecmwf_ifs025"][0], d["temperature_2m_max_gfs_seamless"][0], d["temperature_2m_max_icon_seamless"][0]]
+    sp = max(tmax_all) - min(tmax_all)
     if sp <= 1.2:
         aff_t, aff_c = "🟢 Alta affidabilità", "rgba(34,197,94,.28)"
     elif sp <= 2.5:
@@ -300,17 +294,19 @@ def crea_pagina(loc, altri_dati):
     else:
         aff_t, aff_c = "🔴 Bassa affidabilità", "rgba(239,68,68,.32)"
 
+    ec_tmin_oggi = d["temperature_2m_min_ecmwf_ifs025"][0]
+    ec_tmax_oggi = d["temperature_2m_max_ecmwf_ifs025"][0]
+
+    # Previsione 5 giorni: SOLO ECMWF
     giorni_html = ""
     for i in range(5):
         ic, ds = icona_meteo(d["weather_code_ecmwf_ifs025"][i])
-        pm = round((d["precipitation_sum_ecmwf_ifs025"][i] + d["precipitation_sum_gfs_seamless"][i] + d["precipitation_sum_icon_seamless"][i]) / 3, 1)
+        pm = round(d["precipitation_sum_ecmwf_ifs025"][i] or 0, 1)
         rb = f"<span class='rp on'>💧{pm}mm</span>" if pm > 0 else "<span class='rp'>0mm</span>"
         giorni_html += (
             f"<div class='drow'><div class='dl'><div class='dic'>{ic}</div><div><b>{giorno_str(d['time'][i],i)}</b><div class='dds'>{ds} • {rb}</div></div></div>"
             f"<div class='dm'>"
-            f"<div class='mb'><span>ECMWF</span><b class='c1'>{d['temperature_2m_min_ecmwf_ifs025'][i]}°</b>/<b class='c2'>{d['temperature_2m_max_ecmwf_ifs025'][i]}°</b></div>"
-            f"<div class='mb'><span>GFS</span><b class='c1'>{d['temperature_2m_min_gfs_seamless'][i]}°</b>/<b class='c2'>{d['temperature_2m_max_gfs_seamless'][i]}°</b></div>"
-            f"<div class='mb'><span>ICON</span><b class='c1'>{d['temperature_2m_min_icon_seamless'][i]}°</b>/<b class='c2'>{d['temperature_2m_max_icon_seamless'][i]}°</b></div>"
+            f"<div class='mb'><span>ECMWF</span><b class='c1'>{d['temperature_2m_min_ecmwf_ifs025'][i]}°</b> / <b class='c2'>{d['temperature_2m_max_ecmwf_ifs025'][i]}°</b></div>"
             f"</div></div>"
         )
 
@@ -318,17 +314,10 @@ def crea_pagina(loc, altri_dati):
     for nome_w, url_w in loc["wc_list"]:
         wc_html += f"<a class='wc-btn' href='{url_w}' target='_blank' rel='noopener'>📷 {nome_w} ↗</a>"
 
-    # Media precipitazioni orarie 48h per il grafico combinato
-    prec_48 = []
-    for k in range(48):
-        vals = [
-            h.get("precipitation_ecmwf_ifs025", [0]*48)[k] or 0,
-            h.get("precipitation_gfs_seamless", [0]*48)[k] or 0,
-            h.get("precipitation_icon_seamless", [0]*48)[k] or 0,
-        ]
-        prec_48.append(round(sum(vals) / 3, 1))
+    # Precipitazioni orarie 48h: SOLO ECMWF per il grafico combinato
+    prec_48 = [round(x or 0, 1) for x in h.get("precipitation_ecmwf_ifs025", [0]*48)[:48]]
 
-    # Dati seconda località per confronto live Pianura vs Appennino
+    # Confronto live Pianura vs Appennino
     altra_loc = next((x for x in LOCALITA if x["id"] != loc["id"]), None)
     confronto_js = ""
     confronto_html = ""
@@ -372,35 +361,46 @@ def crea_pagina(loc, altri_dati):
 .al-rain{{background:#fef3c7;color:#b45309;border:1px solid #fcd34d}}
 .al-snow{{background:#f3e8ff;color:#6b21a8;border:1px solid #d8b4fe}}
 .card,details{{background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:10px;box-shadow:0 2px 6px rgba(0,0,0,.04)}}
-details{{padding:0;overflow:hidden}}summary{{list-style:none;padding:15px 16px;font-size:1.02rem;font-weight:800;color:#1e3a8a;cursor:pointer;display:flex;justify-content:space-between;align-items:center;user-select:none}}
-summary::-webkit-details-marker{{display:none}}.hint{{font-size:.78rem;font-weight:700;color:#1e40af;background:#eff6ff;padding:5px 12px;border-radius:99px}}.ab{{padding:13px 15px;border-top:1px solid #f1f5f9}}
+details{{padding:0;overflow:hidden}}summary{{list-style:none;padding:14px 16px;font-size:1rem;font-weight:800;color:#1e3a8a;cursor:pointer;display:flex;justify-content:space-between;align-items:center;user-select:none}}
+summary::-webkit-details-marker{{display:none}}.hint{{font-size:.76rem;font-weight:700;color:#1e40af;background:#eff6ff;padding:5px 12px;border-radius:99px}}.ab{{padding:13px 15px;border-top:1px solid #f1f5f9}}
 h2{{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:space-between;align-items:center}}.muted{{font-size:.72rem;font-weight:400;color:#64748b}}.ai-txt{{font-size:.84rem;line-height:1.45}}
-.hs{{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px}}.hc{{min-width:72px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:7px 4px;text-align:center;flex-shrink:0}}
-.ht{{font-size:.75rem;font-weight:700;color:#475569}}.hi{{font-size:1.25rem;margin:3px 0}}.htp{{font-size:.95rem;font-weight:800}}.hrn{{font-size:.68rem;color:#0284c7;font-weight:600;min-height:13px}}.hwd{{font-size:.64rem;color:#64748b;margin-top:2px}}
-#rmap{{width:100%;height:260px;border-radius:10px;background:#e2e8f0;z-index:1}}.rctrl{{display:flex;justify-content:space-between;align-items:center;margin:8px 0 12px;background:#f8fafc;padding:7px 10px;border-radius:8px;border:1px solid #e2e8f0}}
+.hs{{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px}}.hc{{min-width:76px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:7px 4px;text-align:center;flex-shrink:0}}
+.ht{{font-size:.75rem;font-weight:700;color:#475569}}.hi{{font-size:1.25rem;margin:3px 0}}.htp{{font-size:.95rem;font-weight:800}}.hrn{{font-size:.68rem;color:#0284c7;font-weight:700;min-height:14px}}.hzt{{font-size:.62rem;color:#475569;font-weight:600;margin-top:1px}}.hwd{{font-size:.64rem;color:#64748b;margin-top:2px}}
+#rmap{{width:100%;height:280px;border-radius:10px;background:#e2e8f0;z-index:1}}.rctrl{{display:flex;justify-content:space-between;align-items:center;margin:8px 0 0;background:#f8fafc;padding:7px 10px;border-radius:8px;border:1px solid #e2e8f0}}
 .rbtn{{background:#1e3a8a;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:.8rem;font-weight:700;cursor:pointer}}
 .wcg{{display:grid;grid-template-columns:1fr;gap:8px}}
 .wc-btn{{display:block;text-decoration:none;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-weight:700;font-size:.88rem;padding:13px;border-radius:10px;text-align:center}}
-.drow{{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #f1f5f9}}.drow:last-child{{border:0;padding-bottom:0}}
-.dl{{display:flex;align-items:center;gap:6px;min-width:132px}}.dic{{font-size:1.2rem;width:22px;text-align:center}}.dl b{{font-size:.82rem}}.sub{{font-weight:400;color:#64748b;font-size:.74rem}}.dds{{font-size:.7rem;color:#475569;line-height:1.1}}
-.rp{{background:#f1f5f9;color:#64748b;padding:0 4px;border-radius:4px;font-size:.65rem}}.rp.on{{background:#e0f2fe;color:#0369a1;font-weight:600}}
-.dm{{display:flex;gap:4px;flex-wrap:nowrap}}.mb{{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:2px 5px;text-align:center;font-size:.74rem;min-width:58px}}.mb span{{display:block;font-size:.55rem;font-weight:700;color:#64748b;line-height:1.1}}
+.drow{{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid #f1f5f9}}.drow:last-child{{border:0;padding-bottom:0}}
+.dl{{display:flex;align-items:center;gap:8px}}.dic{{font-size:1.3rem;width:24px;text-align:center}}.dl b{{font-size:.86rem}}.sub{{font-weight:400;color:#64748b;font-size:.75rem}}.dds{{font-size:.72rem;color:#475569;line-height:1.15}}
+.rp{{background:#f1f5f9;color:#64748b;padding:1px 5px;border-radius:4px;font-size:.66rem}}.rp.on{{background:#e0f2fe;color:#0369a1;font-weight:600}}
+.dm{{display:flex;gap:4px}}.mb{{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:4px 10px;text-align:center;font-size:.86rem;min-width:96px}}.mb span{{display:block;font-size:.58rem;font-weight:700;color:#64748b;line-height:1.1;margin-bottom:1px}}
 .c1{{color:#0284c7}}.c2{{color:#ea580c}}.ieri{{background:#f8fafc;padding:8px 10px;border-radius:8px;font-size:.84rem;margin-bottom:8px;border-left:3px solid #3b82f6}}
 .score-grid{{display:flex;gap:8px}}.pill{{flex:1;background:#eff6ff;border-radius:8px;padding:7px;text-align:center}}.pill strong{{display:block;font-size:.72rem;color:#1e40af}}.pill span{{display:block;font-size:1.1rem;font-weight:800;color:#1d4ed8}}.pill small{{font-size:.65rem;color:#475569;display:block}}
 </style></head><body><div class="c">{nav}
-<div class="hero"><div class="hl"><div class="nic" id="ic">🌤️</div><div class="ntm" id="tp">--°</div><div><div class="hloc">{loc['nome']} • <span id="ds" style="font-weight:400">Live</span></div><div class="hsub">Modelli {ora_agg} • <span id="ol">agg...</span> <button class="rf-btn" onclick="caricaLive()">↻</button></div></div></div>
-<div class="hr"><div>Min <b>{round(sum(tmin)/3,1)}°</b> / Max <b>{round(sum(tmax)/3,1)}°</b> • UR <b><span id="ur">--</span>%</b></div><div class="aff">{aff_t}</div></div></div>
+<div class="hero"><div class="hl"><div class="nic" id="ic">🌤️</div><div class="ntm" id="tp">--°</div><div><div class="hloc">{loc['nome']} • <span id="ds" style="font-weight:400">Live</span></div><div class="hsub">ECMWF {ora_agg} • <span id="ol">agg...</span> <button class="rf-btn" onclick="caricaLive()">↻</button></div></div></div>
+<div class="hr"><div>Min <b>{ec_tmin_oggi}°</b> / Max <b>{ec_tmax_oggi}°</b> • UR <b><span id="ur">--</span>%</b></div><div class="aff">{aff_t}</div></div></div>
 {confronto_html}
 {allerte_html}
 {ai_html}
-<div class="card"><h2>⏱️ PROSSIME 24 ORE <span class="muted">🟢 Asciutto • 🔴 Pioggia</span></h2><div class="hs" id="ho">Caricamento...</div></div>
-<div class="card"><h2>📅 PREVISIONE 5 GIORNI <span class="muted">Min / Max</span></h2>{giorni_html}</div>
-<details id="a1"><summary><span>📡 Radar Precipitazioni & 📷 Webcam</span><span class="hint">Apri ▼</span></summary><div class="ab">
+<div class="card"><h2>⏱️ PROSSIME 24 ORE (ECMWF) <span class="muted">🟢 Asciutto • 🔴 Pioggia</span></h2><div class="hs" id="ho">Caricamento...</div></div>
+<div class="card"><h2>📅 PREVISIONE 5 GIORNI <span class="muted">Solo ECMWF • Min / Max</span></h2>{giorni_html}</div>
+
+<details id="a1"><summary><span>📡 Radar Precipitazioni ({loc['nome']})</span><span class="hint">Apri ▼</span></summary><div class="ab">
 <div id="rmap"></div><div class="rctrl"><button class="rbtn" id="rbtn">⏸ Pausa</button><span id="rtm" style="font-size:.78rem;font-weight:700">Caricamento radar...</span></div>
-<div class="wcg">{wc_html}</div></div></details>
-<details id="a2"><summary><span>📈 Grafico 48h & 🏆 Pagella Modelli</span><span class="hint">Apri ▼</span></summary><div class="ab">
-<canvas id="ch" height="150" style="margin-bottom:14px"></canvas>
-<div class="ieri"><b>Ieri ({ieri[8:10]}/{ieri[5:7]}):</b> Min <b class="c1">{rtmin}°</b> / Max <b class="c2">{rtmax}°</b> • Pioggia: <b>{rrain}mm</b></div>{pagella}</div></details>
+</div></details>
+
+<details id="a_wc"><summary><span>📷 Webcam {loc['nome']}</span><span class="hint">Apri ▼</span></summary><div class="ab">
+<div class="wcg">{wc_html}</div>
+</div></details>
+
+<details id="a2"><summary><span>📈 Grafico 48h (ECMWF)</span><span class="hint">Apri ▼</span></summary><div class="ab">
+<canvas id="ch" height="150"></canvas>
+</div></details>
+
+<details id="a_pag"><summary><span>🏆 Pagella Modelli & Dati Ieri</span><span class="hint">Apri ▼</span></summary><div class="ab">
+<div class="ieri"><b>Ieri ({ieri[8:10]}/{ieri[5:7]}):</b> Min <b class="c1">{rtmin}°</b> / Max <b class="c2">{rtmax}°</b> • Pioggia: <b>{rrain}mm</b></div>{pagella}
+</div></details>
+
 </div>
 <script>
 const locAlt = {loc['alt']};
@@ -408,7 +408,8 @@ let rInit=false,rPlay=true;
 document.getElementById('a1').addEventListener('toggle',e=>{{
   e.target.querySelector('.hint').textContent=e.target.open?'Chiudi ▲':'Apri ▼';
   if(!e.target.open)return;
-  if(rInit)return;rInit=true;
+  if(rInit){{setTimeout(()=>window.dispatchEvent(new Event('resize')),100);return;}}
+  rInit=true;
   const m=L.map('rmap',{{maxZoom:16,minZoom:5}}).setView([{lat},{lon}],10);
   L.tileLayer('https://{{s}}.tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png',{{maxZoom:16}}).addTo(m);
   L.circleMarker([{lat},{lon}],{{radius:6,color:'#1e3a8a',fillColor:'#3b82f6',fillOpacity:.9}}).addTo(m);
@@ -419,6 +420,11 @@ document.getElementById('a1').addEventListener('toggle',e=>{{
     document.getElementById('rbtn').onclick=()=>{{rPlay=!rPlay;document.getElementById('rbtn').textContent=rPlay?'⏸ Pausa':'▶ Play'}};
   }}).catch(()=>document.getElementById('rtm').textContent='Radar non disponibile');
 }});
+
+document.getElementById('a_wc').addEventListener('toggle',e=>{{
+  e.target.querySelector('.hint').textContent=e.target.open?'Chiudi ▲':'Apri ▼';
+}});
+
 let cInit=false;
 document.getElementById('a2').addEventListener('toggle',e=>{{
   e.target.querySelector('.hint').textContent=e.target.open?'Chiudi ▲':'Apri ▼';
@@ -429,10 +435,8 @@ document.getElementById('a2').addEventListener('toggle',e=>{{
       data:{{
         labels:{json.dumps([t.split("T")[1] for t in h["time"][:48]])},
         datasets:[
-          {{label:'ECMWF °C',data:{json.dumps(h["temperature_2m_ecmwf_ifs025"][:48])},borderColor:'#2563eb',backgroundColor:'#2563eb',tension:.3,pointRadius:1,yAxisID:'y'}},
-          {{label:'GFS °C',data:{json.dumps(h["temperature_2m_gfs_seamless"][:48])},borderColor:'#ea580c',backgroundColor:'#ea580c',tension:.3,pointRadius:1,yAxisID:'y'}},
-          {{label:'ICON °C',data:{json.dumps(h["temperature_2m_icon_seamless"][:48])},borderColor:'#16a34a',backgroundColor:'#16a34a',tension:.3,pointRadius:1,yAxisID:'y'}},
-          {{type:'bar',label:'Pioggia mm',data:{json.dumps(prec_48)},backgroundColor:'rgba(14,165,233,0.35)',borderColor:'#0284c7',borderWidth:1,yAxisID:'y1'}}
+          {{label:'ECMWF °C',data:{json.dumps(h["temperature_2m_ecmwf_ifs025"][:48])},borderColor:'#2563eb',backgroundColor:'#2563eb',tension:.3,pointRadius:1.5,yAxisID:'y'}},
+          {{type:'bar',label:'Pioggia mm',data:{json.dumps(prec_48)},backgroundColor:'rgba(14,165,233,0.38)',borderColor:'#0284c7',borderWidth:1,yAxisID:'y1'}}
         ]
       }},
       options:{{
@@ -446,11 +450,17 @@ document.getElementById('a2').addEventListener('toggle',e=>{{
     }});
   }}
 }});
+
+document.getElementById('a_pag').addEventListener('toggle',e=>{{
+  e.target.querySelector('.hint').textContent=e.target.open?'Chiudi ▲':'Apri ▼';
+}});
+
 const mi=c=>c===0?['☀️','Sereno']:[1,2].includes(c)?['⛅','Poco nuv.']:c===3?['☁️','Nuvoloso']:[45,48].includes(c)?['🌫️','Nebbia']:[51,53,55,56,57].includes(c)?['🌦️','Pioviggine']:[61,63,65,66,67,80,81,82].includes(c)?['🌧️','Pioggia']:[71,73,75,77,85,86].includes(c)?['❄️','Neve']:[95,96,99].includes(c)?['⛈️','Temporale']:['🌤️','Variabile'];
 const windDir=deg=>{{if(deg===null||deg===undefined)return '';const dirs=['N','NE','E','SE','S','SO','O','NO'];return dirs[Math.round(deg/45)%8];}};
+
 function caricaLive(){{
   document.getElementById('ol').textContent='agg...';
-  fetch("{BASE_API}?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,freezing_level_height&forecast_days=2&timezone=Europe%2FRome&_="+Date.now())
+  fetch("{BASE_API}?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,freezing_level_height&models=ecmwf_ifs025&forecast_days=2&timezone=Europe%2FRome&_="+Date.now())
   .then(r=>r.json()).then(d=>{{
     const c=d.current,info=mi(c.weather_code);
     const tpEl=document.getElementById('tp');
@@ -467,8 +477,9 @@ function caricaLive(){{
       const zt=h.freezing_level_height?Math.round(h.freezing_level_height[i]):null;
       const isSnow=(zt!==null && zt<=locAlt+150 && pr>0);
       const bg=(pr>0||wet.includes(cd))?'background:#fee2e2;border-color:#fca5a5':([0,1,2,3].includes(cd)&&wn<28?'background:#dcfce7;border-color:#86efac':'');
-      const rainTxt=pr>0?(isSnow?'❄️':'💧')+pr+'mm':(locAlt>=600&&zt?'0°:'+zt+'m':'');
-      out+=`<div class="hc" style="${{bg}}"><div class="ht">${{g}}</div><div class="hi">${{mi(cd)[0]}}</div><div class="htp">${{Math.round(h.temperature_2m[i])}}°</div><div class="hrn">${{rainTxt}}</div><div class="hwd">💨${{wn}} ${{wd}}</div></div>`;
+      const rainTxt=pr>0?(isSnow?'❄️':'💧')+pr+'mm':'';
+      const ztTxt=zt!==null?`0°:${{zt}}m`:'';
+      out+=`<div class="hc" style="${{bg}}"><div class="ht">${{g}}</div><div class="hi">${{mi(cd)[0]}}</div><div class="htp">${{Math.round(h.temperature_2m[i])}}°</div><div class="hrn">${{rainTxt}}</div><div class="hzt">${{ztTxt}}</div><div class="hwd">💨${{wn}} ${{wd}}</div></div>`;
     }}
     document.getElementById('ho').innerHTML=out;
     {confronto_js}
