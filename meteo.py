@@ -468,15 +468,29 @@ def crea_pagina(loc, altri_dati):
 
     n_giorni = min(7, len(d["time"]))
     giorni_html = ""
+    wet_codes = {51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99}
     for i in range(n_giorni):
-        ic, ds = icona_meteo(d["weather_code_ecmwf_ifs025"][i])
+        wc = d["weather_code_ecmwf_ifs025"][i]
+        ic, ds = icona_meteo(wc)
         pm = round(d["precipitation_sum_ecmwf_ifs025"][i] or 0, 1)
-        rb = f"<span class=\x27rp on\x27>\U0001f4a7{pm}mm</span>" if pm > 0 else "<span class=\x27rp\x27>0mm</span>"
+        tmin_i = round(d["temperature_2m_min_ecmwf_ifs025"][i]) if d["temperature_2m_min_ecmwf_ifs025"][i] is not None else "-"
+        tmax_i = round(d["temperature_2m_max_ecmwf_ifs025"][i]) if d["temperature_2m_max_ecmwf_ifs025"][i] is not None else "-"
+        zt_day = [x for x in (h.get("freezing_level_height_gfs_seamless") or [])[i*24:(i+1)*24] if x is not None]
+        zt_min_d = round(min(zt_day)) if zt_day else None
+        is_snow_d = (zt_min_d is not None and zt_min_d <= loc["alt"] + 150 and pm > 0)
+        bg_d = "background:#fee2e2;border-color:#fca5a5" if (pm > 0 or (wc is not None and int(wc) in wet_codes)) else ("background:#dcfce7;border-color:#86efac" if (wc is not None and int(wc) in {0, 1, 2, 3}) else "")
+        ico_p = "\u2744\ufe0f" if is_snow_d else "\U0001f4a7"
+        rain_txt_d = f"{ico_p}{pm}mm" if pm > 0 else ""
+        zt_txt_d = f"0\u00b0:{zt_min_d}m" if zt_min_d is not None else ""
         giorni_html += (
-            f"<div class=\x27drow\x27><div class=\x27dl\x27><div class=\x27dic\x27>{ic}</div><div><b>{giorno_str(d['time'][i],i)}</b><div class=\x27dds\x27>{ds} \u2022 {rb}</div></div></div>"
-            f"<div class=\x27dm\x27>"
-            f"<div class=\x27mb\x27><span>ECMWF</span><b class=\x27c1\x27>{d['temperature_2m_min_ecmwf_ifs025'][i]}\u00b0</b> / <b class=\x27c2\x27>{d['temperature_2m_max_ecmwf_ifs025'][i]}\u00b0</b></div>"
-            f"</div></div>"
+            f"<div class='hc dc' style='{bg_d}'>"
+            f"<div class='ht'>{giorno_str(d['time'][i], i)}</div>"
+            f"<div class='hi'>{ic}</div>"
+            f"<div class='htp'><span class='c1'>{tmin_i}\u00b0</span>/<span class='c2'>{tmax_i}\u00b0</span></div>"
+            f"<div class='hrn'>{rain_txt_d}</div>"
+            f"<div class='hzt'>{zt_txt_d}</div>"
+            f"<div class='dds' style='margin-top:3px'>{ds}</div>"
+            f"</div>"
         )
 
     wc_html = ""
@@ -537,7 +551,7 @@ def crea_pagina(loc, altri_dati):
 details{{padding:0;overflow:hidden}}summary{{list-style:none;padding:14px 16px;font-size:1rem;font-weight:800;color:#1e3a8a;cursor:pointer;display:flex;justify-content:space-between;align-items:center;user-select:none}}
 summary::-webkit-details-marker{{display:none}}.hint{{font-size:.76rem;font-weight:700;color:#1e40af;background:#eff6ff;padding:5px 12px;border-radius:99px}}.ab{{padding:13px 15px;border-top:1px solid #f1f5f9}}
 h2{{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:space-between;align-items:center}}.muted{{font-size:.72rem;font-weight:400;color:#64748b}}.ai-txt{{font-size:.84rem;line-height:1.45}}
-.hs{{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px}}.hc{{min-width:82px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:7px 4px;text-align:center;flex-shrink:0}}
+.hs{{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px}}.hc{{min-width:82px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:7px 4px;text-align:center;flex-shrink:0}}.hc.dc{{min-width:96px;flex:1}}
 .ht{{font-size:.75rem;font-weight:700;color:#475569}}.hi{{font-size:1.25rem;margin:3px 0}}.htp{{font-size:.98rem;font-weight:800}}.hrn{{font-size:.68rem;color:#0284c7;font-weight:700;min-height:13px}}.hzt{{font-size:.65rem;color:#0369a1;background:#e0f2fe;border-radius:4px;padding:1px 3px;font-weight:700;margin-top:2px;display:inline-block}}.hwd{{font-size:.68rem;color:#334155;margin-top:4px;display:flex;align-items:center;justify-content:center;gap:2px}}.w-arr{{display:inline-block;font-weight:900;color:#1e3a8a;font-size:.82rem;line-height:1}}
 #rbox{{position:relative}}
 #rbox.fs{{position:fixed;inset:0;width:100vw;height:100dvh;z-index:9999;background:#0f172a;display:flex;flex-direction:column}}
@@ -560,7 +574,7 @@ h2{{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:s
 {allerte_html}
 {ai_html}
 <div class="card"><h2>\u23f1\ufe0f PROSSIME 24 ORE (ECMWF) <span class="muted">\U0001f7e2 Asciutto \u2022 \U0001f534 Pioggia</span></h2><div class="hs" id="ho">Caricamento...</div></div>
-<div class="card"><h2>\U0001f4c5 PREVISIONE 7 GIORNI <span class="muted">Solo ECMWF \u2022 Min / Max</span></h2>{giorni_html}</div>
+<div class="card"><h2>\U0001f4c5 PREVISIONE 7 GIORNI <span class="muted">ECMWF \u2022 Min/Max &amp; 0\u00b0C</span></h2><div class="hs">{giorni_html}</div></div>
 
 <details id="a1"><summary><span>\U0001f4e1 Radar Precipitazioni ({loc['nome']})</span><span class="hint">Apri \u25bc</span></summary><div class="ab">
 <div id="rbox"><div id="rmap"></div><div class="rctrl"><div style="display:flex;gap:6px"><button class="rbtn" id="rbtn">\u23f8 Pausa</button><button class="rbtn" id="rfs" style="background:#0284c7">\u26f6 Tutto schermo</button></div><span id="rtm" style="font-size:.78rem;font-weight:700">Caricamento radar...</span></div></div>
@@ -649,8 +663,9 @@ const windDir=deg=>{{if(deg===null||deg===undefined)return '';const dirs=['N','N
 function caricaLive(){{
   document.getElementById('ol').textContent='agg...';
   const ts=Date.now();
-  const uEc="{BASE_API}?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,freezing_level_height&models=ecmwf_ifs025&forecast_days=2&timezone=Europe%2FRome&_="+ts;
-  fetch(uEc).then(r=>r.json()).then(d=>{{
+  const uEc="{BASE_API}?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m&models=ecmwf_ifs025&forecast_days=2&timezone=Europe%2FRome&_="+ts;
+  const uZt="{BASE_API}?latitude={lat}&longitude={lon}&hourly=freezing_level_height&models=gfs_seamless&forecast_days=2&timezone=Europe%2FRome&_="+ts;
+  Promise.all([fetch(uEc).then(r=>r.json()), fetch(uZt).then(r=>r.json()).catch(()=>null)]).then(([d, dZt])=>{{
     const c=d.current,info=mi(c.weather_code);
     const tpEl=document.getElementById('tp');
     tpEl.textContent=Math.round(c.temperature_2m*10)/10+'\u00b0';
@@ -666,7 +681,7 @@ function caricaLive(){{
     const codes=h.weather_code_ecmwf_ifs025||h.weather_code;
     const winds=h.wind_speed_10m_ecmwf_ifs025||h.wind_speed_10m;
     const wdirs=h.wind_direction_10m_ecmwf_ifs025||h.wind_direction_10m;
-    const zts=h.freezing_level_height_ecmwf_ifs025||h.freezing_level_height||[];
+    const zts=(dZt&&dZt.hourly&&(dZt.hourly.freezing_level_height_gfs_seamless||dZt.hourly.freezing_level_height))||[];
     for(let i=s;i<Math.min(s+24,h.time.length);i++){{
       const o=h.time[i].slice(11,16),g=(i>s&&o==='00:00')?h.time[i].slice(8,10)+'/'+h.time[i].slice(5,7):o;
       const cd=codes[i],pr=precs[i]||0,wn=Math.round(winds[i]||0),wd=windDir(wdirs[i]);
