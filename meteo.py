@@ -151,17 +151,144 @@ def calcola_allerte(loc, d, h):
     return f"<div class='al-bar'>{badges}</div>"
 
 
-def _fascia_bigiornaliera(now_it):
-    # Mattina per uscite mattutine (es. 09:00), Sera per uscite serali (es. 21:00)
-    return "Mattina" if now_it.hour < 15 else "Sera"
+def _fascia_giornaliera(now_it):
+    # Mattutino per uscite fino alle 14:59 (es. run 09:00), Serale dalle 15:00 in poi (es. run 21:00)
+    if now_it.hour < 15:
+        return "Mattina", "☀️ BOLLETTINO MATTUTINO (168 ORE)"
+    return "Sera", "🌙 BOLLETTINO SERALE (168 ORE)"
+
+
+def _costruisci_analisi_strutturata_fallback(loc, d, h, fascia):
+    """Genera un'analisi tecnica strutturata e completa su 168 ore (7 giorni) + scenari evolutivi delle configurazioni."""
+    n = min(7, len(d["time"]))
+    p_ec_days, p_gfs_days, z_ec_days, z_gfs_days, zt_all = [], [], [], [], []
+    scarti_tmax, scarti_tmin = [], []
+    giorni_pioggia_ec, giorni_pioggia_gfs = [], []
+
+    for i in range(n):
+        s, e = i * 24, (i + 1) * 24
+        pe = [x for x in h.get("pressure_msl_ecmwf_ifs025", [])[s:e] if x is not None]
+        pg = [x for x in h.get("pressure_msl_gfs_seamless", [])[s:e] if x is not None]
+        ze = [x for x in h.get("geopotential_height_500hPa_ecmwf_ifs025", [])[s:e] if x is not None]
+        zg = [x for x in h.get("geopotential_height_500hPa_gfs_seamless", [])[s:e] if x is not None]
+        zt = [x for x in h.get("freezing_level_height_gfs_seamless", [])[s:e] if x is not None]
+        if pe:
+            p_ec_days.append(sum(pe) / len(pe))
+        if pg:
+            p_gfs_days.append(sum(pg) / len(pg))
+        if ze:
+            z_ec_days.append(sum(ze) / len(ze))
+        if zg:
+            z_gfs_days.append(sum(zg) / len(zg))
+        if zt:
+            zt_all.extend(zt)
+
+        ec_max, gfs_max = d["temperature_2m_max_ecmwf_ifs025"][i], d["temperature_2m_max_gfs_seamless"][i]
+        ec_min, gfs_min = d["temperature_2m_min_ecmwf_ifs025"][i], d["temperature_2m_min_gfs_seamless"][i]
+        scarti_tmax.append(abs(ec_max - gfs_max))
+        scarti_tmin.append(abs(ec_min - gfs_min))
+
+        dt_label = datetime.strptime(d["time"][i], "%Y-%m-%d").strftime("%d/%m")
+        if (d["precipitation_sum_ecmwf_ifs025"][i] or 0) >= 1.0:
+            giorni_pioggia_ec.append(f"{dt_label} ({round(d['precipitation_sum_ecmwf_ifs025'][i], 1)} mm)")
+        if (d["precipitation_sum_gfs_seamless"][i] or 0) >= 1.0:
+            giorni_pioggia_gfs.append(f"{dt_label} ({round(d['precipitation_sum_gfs_seamless'][i], 1)} mm)")
+
+    # Breve (0-72h: giorni 0,1,2) vs Medio termine (72-168h: giorni 3..6)
+    ec_tmax_b = round(sum(d["temperature_2m_max_ecmwf_ifs025"][:3]) / 3, 1)
+    gfs_tmax_b = round(sum(d["temperature_2m_max_gfs_seamless"][:3]) / 3, 1)
+    ec_tmin_b = round(sum(d["temperature_2m_min_ecmwf_ifs025"][:3]) / 3, 1)
+    gfs_tmin_b = round(sum(d["temperature_2m_min_gfs_seamless"][:3]) / 3, 1)
+
+    ec_tmax_m = round(sum(d["temperature_2m_max_ecmwf_ifs025"][3:n]) / max(1, n - 3), 1)
+    gfs_tmax_m = round(sum(d["temperature_2m_max_gfs_seamless"][3:n]) / max(1, n - 3), 1)
+    ec_tmin_m = round(sum(d["temperature_2m_min_ecmwf_ifs025"][3:n]) / max(1, n - 3), 1)
+    gfs_tmin_m = round(sum(d["temperature_2m_min_gfs_seamless"][3:n]) / max(1, n - 3), 1)
+
+    rain_ec_tot = round(sum(x or 0 for x in d["precipitation_sum_ecmwf_ifs025"][:n]), 1)
+    rain_gfs_tot = round(sum(x or 0 for x in d["precipitation_sum_gfs_seamless"][:n]), 1)
+
+    p_str = (
+        f"pressione al suolo media tra {round(min(p_ec_days))} e {round(max(p_ec_days))} hPa per ECMWF "
+        f"contro {round(min(p_gfs_days))}–{round(max(p_gfs_days))} hPa per GFS"
+        if p_ec_days and p_gfs_days else "campo barico livellato"
+    )
+    z_str = (
+        f"; geopotenziale Z500 compreso tra {round(min(z_ec_days))} e {round(max(z_ec_days))} m (ECMWF) "
+        f"e {round(min(z_gfs_days))}–{round(max(z_gfs_days))} m (GFS)"
+        if z_ec_days and z_gfs_days else ""
+    )
+    zt_str = (
+        f"Zero termico oscillante tra {round(min(zt_all))} m e {round(max(zt_all))} m nell'arco delle 168 ore."
+        if zt_all else ""
+    )
+
+    spread_medio = round((sum(scarti_tmax) + sum(scarti_tmin)) / (2 * n), 1)
+    accordo = "elevato allineamento sinottico" if spread_medio <= 1.2 else (
+        "discreto accordo con divergenze termiche contenute" if spread_medio <= 2.2 else "marcata divergenza modellistica nel medio termine"
+    )
+
+    # Analisi dinamica su come si muoveranno le configurazioni (tendenza barica e Z500 tra inizio e fine periodo)
+    dp_ec = round(p_ec_days[-1] - p_ec_days[0], 1) if len(p_ec_days) >= 2 else 0
+    dz_ec = round(z_ec_days[-1] - z_ec_days[0]) if len(z_ec_days) >= 2 else 0
+    dz_gfs = round(z_gfs_days[-1] - z_gfs_days[0]) if len(z_gfs_days) >= 2 else 0
+
+    if dz_ec < -60 or dp_ec < -5:
+        mov_config = (
+            f"<b>Cedimento del campo anticiclonico e apertura a saccature:</b> il geopotenziale Z500 tende a calare "
+            f"({dz_ec:+} m su ECMWF, {dz_gfs:+} m su GFS) con pressione in flessione ({dp_ec:+} hPa). "
+            f"Lo scenario principale vede l'ingresso di correnti più instabili atlantica/nord-occidentale verso l'Emilia-Romagna; "
+            f"come evoluzione alternativa, un eventuale rallentamento della saccatura ad ovest potrebbe richiamare venti più miti meridionali in quota prima del peggioramento."
+        )
+    elif dz_ec > 60 or dp_ec > 5:
+        mov_config = (
+            f"<b>Consolidamento di un promontorio anticiclonico:</b> geopotenziali in netta ripresa ({dz_ec:+} m ECMWF, {dz_gfs:+} m GFS) "
+            f"e pressione al suolo in aumento ({dp_ec:+} hPa). La figura barica tende a distendersi sull'Europa centro-meridionale "
+            f"bloccando le perturbazioni atlantiche (con inversioni termiche e nebbie nei bassi strati); l'ipotesi secondaria resta legata a eventuali infiltrazioni fresche da est/nord-est lungo il bordo orientale dell'alta pressione."
+        )
+    else:
+        mov_config = (
+            f"<b>Circolazione di transizione con ondulazioni del flusso:</b> il campo Z500 oscilla senza rotture nette "
+            f"({dz_ec:+} m ECMWF, {dz_gfs:+} m GFS; variazione barica {dp_ec:+} hPa). "
+            f"Il bivio modellistico alle 120–168 ore si gioca tra una maggiore tenuta del promontorio sub-tropicale (stabilità e inversioni in valle/pianura) "
+            f"e l'affondo di una saccatura nord-atlantica o rientro fresco orientale se l'asse dell'alta pressione dovesse slittare verso ovest."
+        )
+
+    pioggia_txt_ec = ", ".join(giorni_pioggia_ec) if giorni_pioggia_ec else "nessun episodio significativo"
+    pioggia_txt_gfs = ", ".join(giorni_pioggia_gfs) if giorni_pioggia_gfs else "nessun episodio significativo"
+
+    tmin_week = min(d["temperature_2m_min_ecmwf_ifs025"][:n])
+    tmax_week = max(d["temperature_2m_max_ecmwf_ifs025"][:n])
+    gelo_nota = f"Attenzione alle gelate notturne e mattutine (punte fino a {tmin_week}°)." if tmin_week <= 0.5 else f"Temperature minime sempre sopra lo zero (punta minima {tmin_week}°)."
+    pioggia_semplice = (
+        f"Settimana sostanzialmente asciutta su {loc['nome']} (accumulo previsto {rain_ec_tot} mm ECMWF / {rain_gfs_tot} mm GFS), "
+        f"con prevalenza di fasi stabili."
+        if max(rain_ec_tot, rain_gfs_tot) < 2.0 else
+        f"Attesi passaggi instabili o piovosi con cumulate settimanali intorno a {rain_ec_tot} mm secondo ECMWF e {rain_gfs_tot} mm secondo GFS."
+    )
+
+    return (
+        f'<div style="margin:0 0 10px 0;">'
+        f'<strong>🔬 Analisi tecnica comparata (ECMWF vs GFS • Orizzonte 168 ore):</strong>'
+        f'<ul style="margin:6px 0 0 18px;padding:0;line-height:1.45;">'
+        f'<li><b>Impianto sinottico e geopotenziali:</b> {p_str}{z_str}. {zt_str}</li>'
+        f'<li><b>Breve termine (0–72h):</b> ECMWF stima medie min/max di <b>{ec_tmin_b}° / {ec_tmax_b}°</b> contro <b>{gfs_tmin_b}° / {gfs_tmax_b}°</b> di GFS.</li>'
+        f'<li><b>Medio termine (72–168h):</b> ECMWF proietta <b>{ec_tmin_m}° / {ec_tmax_m}°</b> mentre GFS indica <b>{gfs_tmin_m}° / {gfs_tmax_m}°</b> (scarto medio settimanale ±{spread_medio}°, {accordo}).</li>'
+        f'<li><b>Segnale precipitativo (168h):</b> cumulata totale <b>{rain_ec_tot} mm</b> per ECMWF ({pioggia_txt_ec}) contro <b>{rain_gfs_tot} mm</b> per GFS ({pioggia_txt_gfs}).</li>'
+        f'<li><b>Possibili sviluppi e movimento delle configurazioni:</b> {mov_config}</li>'
+        f'</ul></div>'
+        f'<div style="margin:0;background:#f8fafc;padding:10px 12px;border-radius:8px;border-left:3px solid #0284c7;line-height:1.45;">'
+        f'<strong>🗣️ In parole povere, che tempo farà nei prossimi 7 giorni?</strong><br>'
+        f'{pioggia_semplice} Sul fronte termico su {loc["nome"]} ({loc["alt"]} m) si oscillerà tra <b>{tmin_week}°</b> di minima e <b>{tmax_week}°</b> di massima. {gelo_nota}'
+        f'</div>'
+    )
 
 
 def testo_ai(loc, d, h, ora_agg, now_it=None):
     if now_it is None:
         now_it = datetime.now(TZ)
     oggi = now_it.strftime("%Y-%m-%d")
-    fascia = _fascia_bigiornaliera(now_it)
-    etichetta_turno = f"{fascia} • {ora_agg}"
+    fascia, titolo_bollettino = _fascia_giornaliera(now_it)
 
     cache = {}
     if os.path.exists(BOLLETTINO_FILE):
@@ -196,18 +323,25 @@ def testo_ai(loc, d, h, ora_agg, now_it=None):
             extra = " | " + " ".join(sinottica) if sinottica else ""
 
             righe.append(
-                f"- {d['time'][i]}: ECMWF {d['temperature_2m_min_ecmwf_ifs025'][i]}/{d['temperature_2m_max_ecmwf_ifs025'][i]}° "
+                f"- Giorno {i+1} ({d['time'][i]}): ECMWF {d['temperature_2m_min_ecmwf_ifs025'][i]}/{d['temperature_2m_max_ecmwf_ifs025'][i]}° "
                 f"({d['precipitation_sum_ecmwf_ifs025'][i]}mm), GFS {d['temperature_2m_min_gfs_seamless'][i]}/"
-                f"{d['temperature_2m_max_gfs_seamless'][i]}° ({d['precipitation_sum_gfs_seamless'][i]}mm), "
-                f"ICON {d['temperature_2m_min_icon_seamless'][i]}/{d['temperature_2m_max_icon_seamless'][i]}° "
-                f"({d['precipitation_sum_icon_seamless'][i]}mm){extra}"
+                f"{d['temperature_2m_max_gfs_seamless'][i]}° ({d['precipitation_sum_gfs_seamless'][i]}mm){extra}"
             )
         prompt = (
-            f"Sei un meteorologo esperto. Redigi il bollettino commentato bigiornaliero ({fascia}) per {loc['ai_loc']} "
-            f"sull'orizzonte di {n_giorni} giorni (168 ore), mettendo a confronto diretto ECMWF e GFS:\n" + "\n".join(righe) +
-            '\nRispondi SOLO con 2 tag <p> HTML ben bilanciati (max 150 parole totali, niente markdown):\n'
-            '1. <p style="margin:0 0 10px 0;"><strong>🔬 Analisi tecnica (ECMWF vs GFS • 7 giorni):</strong> confronto sinottico approfondito su campo barico (hPa), geopotenziali Z500 (dam/m), avvezioni termiche, zero termico e divergenze tra breve (1-3 gg) e medio termine (4-7 gg).</p>\n'
-            f'2. <p style="margin:0;background:#f8fafc;padding:9px 10px;border-radius:8px;border-left:3px solid #0284c7;"><strong>🗣️ In parole povere, che tempo farà nei prossimi 7 giorni?</strong> spiegazione chiara, concreta e immediata per tutti ({loc["ai_focus"]}), distinguendo i primi giorni dal fine settimana/prosieguo.</p>'
+            f"Sei un meteorologo sinottico. Redigi il {titolo_bollettino} per {loc['ai_loc']} "
+            f"analizzando in modo strutturato l'intera sequenza a 168 ore (7 giorni) tra ECMWF e GFS, "
+            f"includendo anche gli scenari evolutivi su come potranno muoversi le configurazioni bariche:\n" + "\n".join(righe) +
+            '\nRispondi SOLO con HTML pulito (niente markdown ```) usando ESATTAMENTE questa struttura:\n'
+            '<div style="margin:0 0 10px 0;"><strong>🔬 Analisi tecnica comparata (ECMWF vs GFS • Orizzonte 168 ore):</strong>'
+            '<ul style="margin:6px 0 0 18px;padding:0;line-height:1.45;">'
+            '<li><b>Impianto sinottico e geopotenziali:</b> evoluzione pressione al suolo (hPa), Z500 e quota zero termico (m).</li>'
+            '<li><b>Breve termine (0–72h):</b> confronto termico e pluviometrico tra ECMWF e GFS nei primi 3 giorni.</li>'
+            '<li><b>Medio termine (72–168h):</b> tendenza dal 4° al 7° giorno, grado di affidabilità e principali divergenze tra i due modelli.</li>'
+            '<li><b>Possibili sviluppi e movimento delle configurazioni:</b> dinamica attesa delle figure bariche (promontori, saccature, correnti atlantiche o rientri orientali) e scenario principale vs alternativo.</li>'
+            '</ul></div>'
+            f'<div style="margin:0;background:#f8fafc;padding:10px 12px;border-radius:8px;border-left:3px solid #0284c7;line-height:1.45;">'
+            f'<strong>🗣️ In parole povere, che tempo farà nei prossimi 7 giorni?</strong><br>'
+            f'Spiegazione chiara, pratica e scorrevole per tutti ({loc["ai_focus"]}), distinguendo l\'inizio settimana dal prosieguo (max 250 parole totali).</div>'
         )
         client = genai.Client(api_key=key)
         for _ in range(3):
@@ -222,28 +356,21 @@ def testo_ai(loc, d, h, ora_agg, now_it=None):
                 print(f"AI retry: {err}", flush=True)
                 time.sleep(3)
 
-    scelto = giorno_cache.get(fascia) or giorno_cache.get("Sera") or giorno_cache.get("Mattina")
+    scelto = giorno_cache.get(fascia)
     if not scelto:
-        tmin0 = d["temperature_2m_min_ecmwf_ifs025"][0]
-        tmax0 = d["temperature_2m_max_ecmwf_ifs025"][0]
-        rain_tot = round(sum(x or 0 for x in d["precipitation_sum_ecmwf_ifs025"][:n_giorni]), 1)
-        txt = (
-            f'<p style="margin:0 0 10px 0;"><strong>🔬 Analisi tecnica (ECMWF vs GFS • 7 giorni):</strong> evoluzione sinottica su {loc["nome"]} ({loc["alt"]} m) '
-            f'con estremi odierni {tmin0}°/{tmax0}° e cumulata pluviometrica settimanale ECMWF stimata in {rain_tot} mm lungo i 7 giorni.</p>'
-            f'<p style="margin:0;background:#f8fafc;padding:9px 10px;border-radius:8px;border-left:3px solid #0284c7;"><strong>🗣️ In parole povere, che tempo farà nei prossimi 7 giorni?</strong> '
-            f'Edizione {fascia.lower()} aggiornata per {loc["nome"]}: tieni d\'occhio {loc["ai_focus"]}.</p>'
-        )
-        return (
-            f'<div class="card" style="border-left:4px solid #1e3a8a;">'
-            f'<h2>🧭 BOLLETTINO COMMENTATO BIGIORNALIERO (7 GG) <span class="muted">{etichetta_turno}</span></h2>'
-            f'<div class="ai-txt">{txt}</div></div>'
-        )
+        txt_fb = _costruisci_analisi_strutturata_fallback(loc, d, h, fascia)
+        giorno_cache[fascia] = {"agg": ora_agg, "html": txt_fb}
+        try:
+            with open(BOLLETTINO_FILE, "w", encoding="utf-8") as f:
+                json.dump(cache, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+        scelto = giorno_cache[fascia]
 
     agg_mostrato = scelto.get("agg", ora_agg)
-    fascia_mostrata = fascia if fascia in giorno_cache else ("Sera" if "Sera" in giorno_cache else "Mattina")
     return (
         f'<div class="card" style="border-left:4px solid #1e3a8a;">'
-        f'<h2>🧭 BOLLETTINO COMMENTATO BIGIORNALIERO (7 GG) <span class="muted">{fascia_mostrata} • Agg. {agg_mostrato}</span></h2>'
+        f'<h2>{titolo_bollettino} <span class="muted">Agg. {agg_mostrato}</span></h2>'
         f'<div class="ai-txt">{scelto["html"]}</div></div>'
     )
 
