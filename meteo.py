@@ -11,6 +11,7 @@ from google import genai
 
 TZ = ZoneInfo("Europe/Rome")
 STORICO_FILE = "storico_meteo.csv"
+BOLLETTINO_FILE = "bollettini_bigiornalieri.json"
 BASE_API = "https://api.open-meteo.com/v1/forecast"
 HEADERS = {"User-Agent": "MeteoMultiZonaApp/4.0"}
 
@@ -74,7 +75,7 @@ def get_with_retry(url, params, retries=5):
 
 
 def scarica_modelli(lat, lon):
-    print(f"Scarico modelli ({lat},{lon})...", flush=True)
+    print(f"Scarico modelli 7 giorni ({lat},{lon})...", flush=True)
     params = {
         "latitude": lat,
         "longitude": lon,
@@ -88,7 +89,7 @@ def scarica_modelli(lat, lon):
         ],
         "models": ["ecmwf_ifs025", "gfs_seamless", "icon_seamless"],
         "timezone": "Europe/Rome",
-        "forecast_days": 5,
+        "forecast_days": 7,
     }
     return get_with_retry(BASE_API, params)
 
@@ -150,51 +151,101 @@ def calcola_allerte(loc, d, h):
     return f"<div class='al-bar'>{badges}</div>"
 
 
-def testo_ai(loc, d, h, ora_agg):
-    key = os.environ.get("GEMINI_API_KEY")
-    if not key:
-        return ""
-    righe = []
-    for i in range(5):
-        s, e = i * 24, (i + 1) * 24
-        pe = [x for x in h.get("pressure_msl_ecmwf_ifs025", [])[s:e] if x is not None]
-        pg = [x for x in h.get("pressure_msl_gfs_seamless", [])[s:e] if x is not None]
-        ze = [x for x in h.get("geopotential_height_500hPa_ecmwf_ifs025", [])[s:e] if x is not None]
-        zg = [x for x in h.get("geopotential_height_500hPa_gfs_seamless", [])[s:e] if x is not None]
-        zt = [x for x in h.get("freezing_level_height_gfs_seamless", [])[s:e] if x is not None]
+def _fascia_bigiornaliera(now_it):
+    # Mattina per uscite mattutine (es. 09:00), Sera per uscite serali (es. 21:00)
+    return "Mattina" if now_it.hour < 15 else "Sera"
 
-        sinottica = []
-        if pe and pg:
-            sinottica.append(f"P(EC/GFS):{round(sum(pe)/len(pe))}/{round(sum(pg)/len(pg))}hPa")
-        if ze and zg:
-            sinottica.append(f"Z500(EC/GFS):{round(sum(ze)/len(ze))}/{round(sum(zg)/len(zg))}m")
-        if zt:
-            sinottica.append(f"ZeroTermico:{round(min(zt))}-{round(max(zt))}m")
-        extra = " | " + " ".join(sinottica) if sinottica else ""
 
-        righe.append(
-            f"- {d['time'][i]}: ECMWF {d['temperature_2m_min_ecmwf_ifs025'][i]}/{d['temperature_2m_max_ecmwf_ifs025'][i]}° "
-            f"({d['precipitation_sum_ecmwf_ifs025'][i]}mm), GFS {d['temperature_2m_min_gfs_seamless'][i]}/"
-            f"{d['temperature_2m_max_gfs_seamless'][i]}° ({d['precipitation_sum_gfs_seamless'][i]}mm), "
-            f"ICON {d['temperature_2m_min_icon_seamless'][i]}/{d['temperature_2m_max_icon_seamless'][i]}° "
-            f"({d['precipitation_sum_icon_seamless'][i]}mm){extra}"
-        )
-    prompt = (
-        f"Sei un meteorologo. Analizza questi dati per {loc['ai_loc']} (5 giorni):\n" + "\n".join(righe) +
-        '\nRispondi SOLO con 2 tag <p> HTML (max 115 parole totali, niente markdown):\n'
-        '1. <p style="margin:0 0 8px 0;"><strong>Analisi tecnica:</strong> confronto sinottico ECMWF, GFS, ICON (pressione, Z500, avvezioni).</p>\n'
-        f'2. <p style="margin:0;background:#f8fafc;padding:8px;border-radius:8px;"><strong>In parole povere, che tempo farà?</strong> sintesi pratica ({loc["ai_focus"]}).</p>'
-    )
-    client = genai.Client(api_key=key)
-    for _ in range(3):
+def testo_ai(loc, d, h, ora_agg, now_it=None):
+    if now_it is None:
+        now_it = datetime.now(TZ)
+    oggi = now_it.strftime("%Y-%m-%d")
+    fascia = _fascia_bigiornaliera(now_it)
+    etichetta_turno = f"{fascia} • {ora_agg}"
+
+    cache = {}
+    if os.path.exists(BOLLETTINO_FILE):
         try:
-            res = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
-            txt = res.text.replace("```html", "").replace("```", "").strip()
-            return f'<div class="card" style="border-left:4px solid #1e3a8a;"><h2>🧭 ANALISI SINOTTICA <span class="muted">Agg. {ora_agg}</span></h2><div class="ai-txt">{txt}</div></div>'
-        except Exception as err:
-            print(f"AI retry: {err}", flush=True)
-            time.sleep(3)
-    return ""
+            with open(BOLLETTINO_FILE, "r", encoding="utf-8") as f:
+                cache = json.load(f)
+        except Exception:
+            cache = {}
+
+    loc_cache = cache.setdefault(loc["id"], {})
+    giorno_cache = loc_cache.setdefault(oggi, {})
+
+    n_giorni = min(7, len(d["time"]))
+    key = os.environ.get("GEMINI_API_KEY")
+    if key:
+        righe = []
+        for i in range(n_giorni):
+            s, e = i * 24, (i + 1) * 24
+            pe = [x for x in h.get("pressure_msl_ecmwf_ifs025", [])[s:e] if x is not None]
+            pg = [x for x in h.get("pressure_msl_gfs_seamless", [])[s:e] if x is not None]
+            ze = [x for x in h.get("geopotential_height_500hPa_ecmwf_ifs025", [])[s:e] if x is not None]
+            zg = [x for x in h.get("geopotential_height_500hPa_gfs_seamless", [])[s:e] if x is not None]
+            zt = [x for x in h.get("freezing_level_height_gfs_seamless", [])[s:e] if x is not None]
+
+            sinottica = []
+            if pe and pg:
+                sinottica.append(f"P(EC/GFS):{round(sum(pe)/len(pe))}/{round(sum(pg)/len(pg))}hPa")
+            if ze and zg:
+                sinottica.append(f"Z500(EC/GFS):{round(sum(ze)/len(ze))}/{round(sum(zg)/len(zg))}m")
+            if zt:
+                sinottica.append(f"ZeroTermico:{round(min(zt))}-{round(max(zt))}m")
+            extra = " | " + " ".join(sinottica) if sinottica else ""
+
+            righe.append(
+                f"- {d['time'][i]}: ECMWF {d['temperature_2m_min_ecmwf_ifs025'][i]}/{d['temperature_2m_max_ecmwf_ifs025'][i]}° "
+                f"({d['precipitation_sum_ecmwf_ifs025'][i]}mm), GFS {d['temperature_2m_min_gfs_seamless'][i]}/"
+                f"{d['temperature_2m_max_gfs_seamless'][i]}° ({d['precipitation_sum_gfs_seamless'][i]}mm), "
+                f"ICON {d['temperature_2m_min_icon_seamless'][i]}/{d['temperature_2m_max_icon_seamless'][i]}° "
+                f"({d['precipitation_sum_icon_seamless'][i]}mm){extra}"
+            )
+        prompt = (
+            f"Sei un meteorologo esperto. Redigi il bollettino commentato bigiornaliero ({fascia}) per {loc['ai_loc']} "
+            f"sull'orizzonte di {n_giorni} giorni (168 ore), mettendo a confronto diretto ECMWF e GFS:\n" + "\n".join(righe) +
+            '\nRispondi SOLO con 2 tag <p> HTML ben bilanciati (max 150 parole totali, niente markdown):\n'
+            '1. <p style="margin:0 0 10px 0;"><strong>🔬 Analisi tecnica (ECMWF vs GFS • 7 giorni):</strong> confronto sinottico approfondito su campo barico (hPa), geopotenziali Z500 (dam/m), avvezioni termiche, zero termico e divergenze tra breve (1-3 gg) e medio termine (4-7 gg).</p>\n'
+            f'2. <p style="margin:0;background:#f8fafc;padding:9px 10px;border-radius:8px;border-left:3px solid #0284c7;"><strong>🗣️ In parole povere, che tempo farà nei prossimi 7 giorni?</strong> spiegazione chiara, concreta e immediata per tutti ({loc["ai_focus"]}), distinguendo i primi giorni dal fine settimana/prosieguo.</p>'
+        )
+        client = genai.Client(api_key=key)
+        for _ in range(3):
+            try:
+                res = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+                txt = res.text.replace("```html", "").replace("```", "").strip()
+                giorno_cache[fascia] = {"agg": ora_agg, "html": txt}
+                with open(BOLLETTINO_FILE, "w", encoding="utf-8") as f:
+                    json.dump(cache, f, ensure_ascii=False, indent=2)
+                break
+            except Exception as err:
+                print(f"AI retry: {err}", flush=True)
+                time.sleep(3)
+
+    scelto = giorno_cache.get(fascia) or giorno_cache.get("Sera") or giorno_cache.get("Mattina")
+    if not scelto:
+        tmin0 = d["temperature_2m_min_ecmwf_ifs025"][0]
+        tmax0 = d["temperature_2m_max_ecmwf_ifs025"][0]
+        rain_tot = round(sum(x or 0 for x in d["precipitation_sum_ecmwf_ifs025"][:n_giorni]), 1)
+        txt = (
+            f'<p style="margin:0 0 10px 0;"><strong>🔬 Analisi tecnica (ECMWF vs GFS • 7 giorni):</strong> evoluzione sinottica su {loc["nome"]} ({loc["alt"]} m) '
+            f'con estremi odierni {tmin0}°/{tmax0}° e cumulata pluviometrica settimanale ECMWF stimata in {rain_tot} mm lungo i 7 giorni.</p>'
+            f'<p style="margin:0;background:#f8fafc;padding:9px 10px;border-radius:8px;border-left:3px solid #0284c7;"><strong>🗣️ In parole povere, che tempo farà nei prossimi 7 giorni?</strong> '
+            f'Edizione {fascia.lower()} aggiornata per {loc["nome"]}: tieni d\'occhio {loc["ai_focus"]}.</p>'
+        )
+        return (
+            f'<div class="card" style="border-left:4px solid #1e3a8a;">'
+            f'<h2>🧭 BOLLETTINO COMMENTATO BIGIORNALIERO (7 GG) <span class="muted">{etichetta_turno}</span></h2>'
+            f'<div class="ai-txt">{txt}</div></div>'
+        )
+
+    agg_mostrato = scelto.get("agg", ora_agg)
+    fascia_mostrata = fascia if fascia in giorno_cache else ("Sera" if "Sera" in giorno_cache else "Mattina")
+    return (
+        f'<div class="card" style="border-left:4px solid #1e3a8a;">'
+        f'<h2>🧭 BOLLETTINO COMMENTATO BIGIORNALIERO (7 GG) <span class="muted">{fascia_mostrata} • Agg. {agg_mostrato}</span></h2>'
+        f'<div class="ai-txt">{scelto["html"]}</div></div>'
+    )
 
 
 def storico_modelli(loc_id, oggi, ieri, d, reale_tmax, reale_tmin, reale_rain):
@@ -275,7 +326,7 @@ def crea_pagina(loc, altri_dati):
     lat, lon = loc["lat"], loc["lon"]
     res = altri_dati[loc["id"]]
     d, h = res["daily"], res["hourly"]
-    ai_html = testo_ai(loc, d, h, ora_agg)
+    ai_html = testo_ai(loc, d, h, ora_agg, now_it)
     allerte_html = calcola_allerte(loc, d, h)
 
     rp = get_with_retry(
@@ -309,9 +360,10 @@ def crea_pagina(loc, altri_dati):
     ec_tmin_oggi = d["temperature_2m_min_ecmwf_ifs025"][0]
     ec_tmax_oggi = d["temperature_2m_max_ecmwf_ifs025"][0]
 
-    # Previsione 5 giorni: SOLO ECMWF
+    # Previsione 7 giorni: SOLO ECMWF
+    n_giorni = min(7, len(d["time"]))
     giorni_html = ""
-    for i in range(5):
+    for i in range(n_giorni):
         ic, ds = icona_meteo(d["weather_code_ecmwf_ifs025"][i])
         pm = round(d["precipitation_sum_ecmwf_ifs025"][i] or 0, 1)
         rb = f"<span class='rp on'>💧{pm}mm</span>" if pm > 0 else "<span class='rp'>0mm</span>"
@@ -397,7 +449,7 @@ h2{{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:s
 {allerte_html}
 {ai_html}
 <div class="card"><h2>⏱️ PROSSIME 24 ORE (ECMWF) <span class="muted">🟢 Asciutto • 🔴 Pioggia</span></h2><div class="hs" id="ho">Caricamento...</div></div>
-<div class="card"><h2>📅 PREVISIONE 5 GIORNI <span class="muted">Solo ECMWF • Min / Max</span></h2>{giorni_html}</div>
+<div class="card"><h2>📅 PREVISIONE 7 GIORNI <span class="muted">Solo ECMWF • Min / Max</span></h2>{giorni_html}</div>
 
 <details id="a1"><summary><span>📡 Radar Precipitazioni ({loc['nome']})</span><span class="hint">Apri ▼</span></summary><div class="ab">
 <div id="rmap"></div><div class="rctrl"><button class="rbtn" id="rbtn">⏸ Pausa</button><span id="rtm" style="font-size:.78rem;font-weight:700">Caricamento radar...</span></div>
