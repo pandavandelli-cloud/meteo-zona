@@ -74,7 +74,7 @@ def get_with_retry(url, params, retries=5):
     global HTTP_SESSION
     for i in range(retries):
         try:
-            r = HTTP_SESSION.get(url, params=params, timeout=(15, 75))
+            r = HTTP_SESSION.get(url, params=params, timeout=(25, 90))
             r.raise_for_status()
             return r.json()
         except requests.exceptions.RequestException as e:
@@ -797,10 +797,12 @@ if __name__ == "__main__":
             cache_modelli[loc["id"]] = dati_modelli[loc["id"]]
         except Exception as err:
             print(f"ATTENZIONE: uso cache per {loc['nome']} ({err})", flush=True)
-            if loc["id"] in cache_modelli:
+            if loc["id"] in cache_modelli and isinstance(cache_modelli[loc["id"]], dict) and cache_modelli[loc["id"]].get("daily"):
                 dati_modelli[loc["id"]] = cache_modelli[loc["id"]]
             else:
-                raise
+                raise RuntimeError(
+                    f"Impossibile scaricare dati per {loc['nome']} e nessuna cache valida presente in {CACHE_MODELLI_FILE}"
+                ) from err
 
     try:
         with open(CACHE_MODELLI_FILE, "w", encoding="utf-8") as f:
