@@ -4,6 +4,7 @@ import json
 import os
 import socket
 import time
+import numpy as np
 import pandas as pd
 import requests
 import urllib3.util.connection as urllib3_cn
@@ -13,7 +14,7 @@ TZ = ZoneInfo("Europe/Rome")
 STORICO_FILE = "storico_meteo.csv"
 BOLLETTINO_FILE = "bollettini_bigiornalieri.json"
 BASE_API = "https://api.open-meteo.com/v1/forecast"
-HEADERS = {"User-Agent": "MeteoMultiZonaApp/4.0"}
+HEADERS = {"User-Agent": "MeteoMultiZonaApp/4.2"}
 
 LOCALITA = [
     {
@@ -99,10 +100,10 @@ def giorno_str(data_s, idx):
     dt = datetime.strptime(data_s, "%Y-%m-%d")
     b = dt.strftime("%d/%m")
     if idx == 0:
-        return f"Oggi <span class=\x27sub\x27>{b}</span>"
+        return f"Oggi <span class='sub'>{b}</span>"
     if idx == 1:
-        return f"Domani <span class=\x27sub\x27>{b}</span>"
-    return f"{GIORNI[dt.weekday()]} <span class=\x27sub\x27>{b}</span>"
+        return f"Domani <span class='sub'>{b}</span>"
+    return f"{GIORNI[dt.weekday()]} <span class='sub'>{b}</span>"
 
 
 def icona_meteo(c):
@@ -151,8 +152,8 @@ def calcola_allerte(loc, d, h):
 
     if not allerte:
         return ""
-    badges = "".join(f"<span class=\x27al-badge {cls}\x27>{ic} {txt}</span>" for ic, txt, cls in allerte)
-    return f"<div class=\x27al-bar\x27>{badges}</div>"
+    badges = "".join(f"<span class='al-badge {cls}'>{ic} {txt}</span>" for ic, txt, cls in allerte)
+    return f"<div class='al-bar'>{badges}</div>"
 
 
 def _fascia_giornaliera(now_it):
@@ -162,7 +163,6 @@ def _fascia_giornaliera(now_it):
 
 
 def _costruisci_analisi_strutturata_fallback(loc, d, h, fascia):
-    """Genera un\x27analisi generale strutturata su 168 ore (7 giorni) basata su sinottica, precipitazioni e movimento delle configurazioni."""
     n = min(7, len(d["time"]))
     p_ec_days, p_gfs_days, z_ec_days, z_gfs_days, zt_all = [], [], [], [], []
     giorni_pioggia_ec, giorni_pioggia_gfs = [], []
@@ -216,20 +216,20 @@ def _costruisci_analisi_strutturata_fallback(loc, d, h, fascia):
     if dz_ec < -60 or dp_ec < -5:
         mov_config = (
             f"<b>Cedimento anticiclonico e apertura a saccature:</b> geopotenziali in flessione ({dz_ec:+} m ECMWF, {dz_gfs:+} m GFS) "
-            f"e pressione in calo ({dp_ec:+} hPa). Lo scenario principale vede l\x27avvicinamento di correnti instabili atlantiche/nord-occidentali; "
-            f"l\x27ipotesi alternativa resta legata a un rallentamento della saccatura ad ovest con richiamo mite meridionale in quota."
+            f"e pressione in calo ({dp_ec:+} hPa). Lo scenario principale vede l'avvicinamento di correnti instabili atlantiche/nord-occidentali; "
+            f"l'ipotesi alternativa resta legata a un rallentamento della saccatura ad ovest con richiamo mite meridionale in quota."
         )
     elif dz_ec > 60 or dp_ec > 5:
         mov_config = (
             f"<b>Consolidamento di un promontorio anticiclonico:</b> geopotenziali in rialzo ({dz_ec:+} m ECMWF, {dz_gfs:+} m GFS) "
-            f"e pressione in aumento ({dp_ec:+} hPa). Configurazione orientata alla tenuta barica sull\x27area centro-mediterranea "
-            f"con sbarramento alle correnti atlantiche; possibile variante con infiltrazioni pi\u00f9 fresche lungo il bordo orientale."
+            f"e pressione in aumento ({dp_ec:+} hPa). Configurazione orientata alla tenuta barica sull'area centro-mediterranea "
+            f"con sbarramento alle correnti atlantiche; possibile variante con infiltrazioni più fresche lungo il bordo orientale."
         )
     else:
         mov_config = (
             f"<b>Circolazione di transizione e ondulazioni del flusso:</b> Z500 in oscillazione contenuta ({dz_ec:+} m ECMWF, {dz_gfs:+} m GFS; "
-            f"variazione barica {dp_ec:+} hPa). Il bivio evolutivo alle 120\u2013168 ore si gioca tra la tenuta del promontorio con stabilit\u00e0/inversioni "
-            f"e l\x27affondo di una saccatura o rientro fresco orientale in caso di spostamento dell\x27asse anticiclonico verso ovest."
+            f"variazione barica {dp_ec:+} hPa). Il bivio evolutivo alle 120\u2013168 ore si gioca tra la tenuta del promontorio con stabilità/inversioni "
+            f"e l'affondo di una saccatura o rientro fresco orientale in caso di spostamento dell'asse anticiclonico verso ovest."
         )
 
     pioggia_txt_ec = ", ".join(giorni_pioggia_ec) if giorni_pioggia_ec else "nessun passaggio rilevante"
@@ -239,7 +239,7 @@ def _costruisci_analisi_strutturata_fallback(loc, d, h, fascia):
         f"Quadro settimanale prevalentemente asciutto su {loc['nome']} ({rain_ec_tot} mm ECMWF / {rain_gfs_tot} mm GFS), "
         f"con fasi stabili alternate a possibili velature o foschie."
         if max(rain_ec_tot, rain_gfs_tot) < 2.0 else
-        f"Settimana con passaggi pi\u00f9 dinamici o piovosi alternati a pause: cumulata stimata intorno a {rain_ec_tot} mm per ECMWF e {rain_gfs_tot} mm per GFS."
+        f"Settimana con passaggi più dinamici o piovosi alternati a pause: cumulata stimata intorno a {rain_ec_tot} mm per ECMWF e {rain_gfs_tot} mm per GFS."
     )
 
     return (
@@ -251,8 +251,8 @@ def _costruisci_analisi_strutturata_fallback(loc, d, h, fascia):
         f'<li><b>Possibili sviluppi e movimento delle configurazioni:</b> {mov_config}</li>'
         f'</ul></div>'
         f'<div style="margin:0;background:#f8fafc;padding:10px 12px;border-radius:8px;border-left:3px solid #0284c7;line-height:1.45;">'
-        f'<strong>\U0001f5e3\ufe0f In parole povere, che tempo far\u00e0 nei prossimi 7 giorni?</strong><br>'
-        f'{pioggia_semplice} Su {loc["nome"]} ({loc["alt"]} m) il focus resta su {loc["ai_focus"]} nell\x27evoluzione tra inizio settimana e fine periodo.'
+        f'<strong>\U0001f5e3\ufe0f In parole povere, che tempo farà nei prossimi 7 giorni?</strong><br>'
+        f'{pioggia_semplice} Su {loc["nome"]} ({loc["alt"]} m) il focus resta su {loc["ai_focus"]} nell\'evoluzione tra inizio settimana e fine periodo.'
         f'</div>'
     )
 
@@ -301,7 +301,7 @@ def testo_ai(loc, d, h, ora_agg, now_it=None):
             )
         prompt = (
             f"Sei un meteorologo sinottico. Redigi il {titolo_bollettino} per {loc['ai_loc']} "
-            f"con un\x27analisi generale e sinottica sull\x27intera sequenza a 168 ore (7 giorni) tra ECMWF e GFS, "
+            f"con un'analisi generale e sinottica sull'intera sequenza a 168 ore (7 giorni) tra ECMWF e GFS, "
             f"senza fare elenchi o confronti dettagliati di singole temperature minime/massime, ma concentrandoti su "
             f"pressione, geopotenziali Z500, zero termico, precipitazioni e movimento delle configurazioni bariche:\n" + "\n".join(righe) +
             '\nRispondi SOLO con HTML pulito (niente markdown ```) usando ESATTAMENTE questa struttura:\n'
@@ -312,8 +312,8 @@ def testo_ai(loc, d, h, ora_agg, now_it=None):
             '<li><b>Possibili sviluppi e movimento delle configurazioni:</b> dinamica attesa delle figure bariche (promontori, saccature, flussi atlantici o rientri orientali) e scenario principale vs alternativo.</li>'
             '</ul></div>'
             f'<div style="margin:0;background:#f8fafc;padding:10px 12px;border-radius:8px;border-left:3px solid #0284c7;line-height:1.45;">'
-            f'<strong>\U0001f5e3\ufe0f In parole povere, che tempo far\u00e0 nei prossimi 7 giorni?</strong><br>'
-            f'Sintesi generale chiara e pratica per tutti ({loc["ai_focus"]}) sull\x27andamento dei prossimi 7 giorni (max 210 parole totali).</div>'
+            f'<strong>\U0001f5e3\ufe0f In parole povere, che tempo farà nei prossimi 7 giorni?</strong><br>'
+            f'Sintesi generale chiara e pratica per tutti ({loc["ai_focus"]}) sull\'andamento dei prossimi 7 giorni (max 210 parole totali).</div>'
         )
         client = genai.Client(api_key=key)
         for _ in range(3):
@@ -342,9 +342,10 @@ def testo_ai(loc, d, h, ora_agg, now_it=None):
 
     agg_mostrato = scelto.get("agg", ora_agg)
     return (
-        f'<div class="card" style="border-left:4px solid #1e3a8a;">'
-        f'<h2>{titolo_bollettino} <span class="muted">Agg. {agg_mostrato}</span></h2>'
-        f'<div class="ai-txt">{scelto["html"]}</div></div>'
+        f'<details id="a_boll" style="border-left:4px solid #1e3a8a;">'
+        f'<summary><span>{titolo_bollettino} <span class="muted">Agg. {agg_mostrato}</span></span><span class="hint">Apri \u25bc</span></summary>'
+        f'<div class="ab"><div class="ai-txt">{scelto["html"]}</div></div>'
+        f'</details>'
     )
 
 
@@ -356,6 +357,8 @@ def storico_modelli(loc_id, oggi, ieri, d, reale_tmax, reale_tmin, reale_rain):
         "ecmwf_rain", "gfs_rain", "icon_rain",
         "reale_tmax", "reale_tmin", "reale_rain",
     ]
+    num_cols = [c for c in cols if c not in ("localita", "data_previsione", "target_data")]
+
     row = {
         "localita": str(loc_id),
         "data_previsione": oggi,
@@ -369,34 +372,42 @@ def storico_modelli(loc_id, oggi, ieri, d, reale_tmax, reale_tmin, reale_rain):
         "ecmwf_rain": d["precipitation_sum_ecmwf_ifs025"][1],
         "gfs_rain": d["precipitation_sum_gfs_seamless"][1],
         "icon_rain": d["precipitation_sum_icon_seamless"][1],
-        "reale_tmax": None,
-        "reale_tmin": None,
-        "reale_rain": None,
+        "reale_tmax": np.nan,
+        "reale_tmin": np.nan,
+        "reale_rain": np.nan,
     }
     if os.path.exists(STORICO_FILE):
-        df = pd.read_csv(STORICO_FILE, dtype={"localita": str})
+        df = pd.read_csv(STORICO_FILE, dtype={"localita": str, "data_previsione": str, "target_data": str})
         for c in cols:
             if c not in df.columns:
-                df[c] = "scandiano" if c == "localita" else None
+                df[c] = "scandiano" if c == "localita" else np.nan
+        df = df[cols]
     else:
         df = pd.DataFrame(columns=cols)
+
+    for c in num_cols:
+        df[c] = pd.to_numeric(df[c], errors="coerce")
 
     m = (df["localita"] == str(loc_id)) & (df["target_data"] == ieri)
     if m.any():
         if reale_tmax is not None:
-            df.loc[m, "reale_tmax"] = reale_tmax
+            df.loc[m, "reale_tmax"] = float(reale_tmax)
         if reale_tmin is not None:
-            df.loc[m, "reale_tmin"] = reale_tmin
+            df.loc[m, "reale_tmin"] = float(reale_tmin)
         if reale_rain is not None:
-            df.loc[m, "reale_rain"] = reale_rain
+            df.loc[m, "reale_rain"] = float(reale_rain)
 
     df = df[~((df["localita"] == str(loc_id)) & (df["data_previsione"] == oggi))]
-    df = pd.concat([df, pd.DataFrame([row])], ignore_index=True)
+    row_df = pd.DataFrame([row], columns=cols)
+    for c in num_cols:
+        row_df[c] = pd.to_numeric(row_df[c], errors="coerce")
+
+    df = pd.concat([df, row_df], ignore_index=True)
     df.to_csv(STORICO_FILE, index=False)
 
     v = df[df["localita"] == str(loc_id)].dropna(subset=["reale_tmax"])
     if len(v) == 0:
-        return "<p class=\x27muted\x27>Raccolta dati avviata oggi. Pagella disponibile da domani!</p>"
+        return "<p class='muted'>Raccolta dati avviata oggi. Pagella disponibile da domani!</p>"
 
     def calc_stats(mod):
         err_max = (v[f"{mod}_tmax"] - v["reale_tmax"]).abs().mean()
@@ -411,10 +422,10 @@ def storico_modelli(loc_id, oggi, ieri, d, reale_tmax, reale_tmin, reale_rain):
     sg, emax_g, emin_g = calc_stats("gfs")
 
     return (
-        "<div class=\x27score-grid\x27>"
-        f"<div class=\x27pill\x27><strong>ECMWF</strong><span>{se}%</span><small>Max \u00b1{emax_e:.1f}\u00b0 \u2022 Min \u00b1{emin_e:.1f}\u00b0</small></div>"
-        f"<div class=\x27pill\x27><strong>ICON</strong><span>{si}%</span><small>Max \u00b1{emax_i:.1f}\u00b0 \u2022 Min \u00b1{emin_i:.1f}\u00b0</small></div>"
-        f"<div class=\x27pill\x27><strong>GFS</strong><span>{sg}%</span><small>Max \u00b1{emax_g:.1f}\u00b0 \u2022 Min \u00b1{emin_g:.1f}\u00b0</small></div>"
+        "<div class='score-grid'>"
+        f"<div class='pill'><strong>ECMWF</strong><span>{se}%</span><small>Max \u00b1{emax_e:.1f}\u00b0 \u2022 Min \u00b1{emin_e:.1f}\u00b0</small></div>"
+        f"<div class='pill'><strong>ICON</strong><span>{si}%</span><small>Max \u00b1{emax_i:.1f}\u00b0 \u2022 Min \u00b1{emin_i:.1f}\u00b0</small></div>"
+        f"<div class='pill'><strong>GFS</strong><span>{sg}%</span><small>Max \u00b1{emax_g:.1f}\u00b0 \u2022 Min \u00b1{emin_g:.1f}\u00b0</small></div>"
         "</div>"
     )
 
@@ -454,14 +465,19 @@ def crea_pagina(loc, altri_dati):
         rtmax = rtmin = rrain = None
     pagella = storico_modelli(loc["id"], oggi, ieri, d, rtmax, rtmin, rrain)
 
-    tmax_all = [d["temperature_2m_max_ecmwf_ifs025"][0], d["temperature_2m_max_gfs_seamless"][0], d["temperature_2m_max_icon_seamless"][0]]
-    sp = max(tmax_all) - min(tmax_all)
+    tmax_all = [
+        d["temperature_2m_max_ecmwf_ifs025"][0],
+        d["temperature_2m_max_gfs_seamless"][0],
+        d["temperature_2m_max_icon_seamless"][0],
+    ]
+    tmax_valid = [x for x in tmax_all if x is not None]
+    sp = (max(tmax_valid) - min(tmax_valid)) if len(tmax_valid) >= 2 else 0.0
     if sp <= 1.2:
-        aff_t, aff_c = "\U0001f7e2 Alta affidabilit\u00e0", "rgba(34,197,94,.28)"
+        aff_t, aff_c = "\U0001f7e2 Alta affidabilità", "rgba(34,197,94,.28)"
     elif sp <= 2.5:
-        aff_t, aff_c = "\U0001f7e1 Media affidabilit\u00e0", "rgba(234,179,8,.32)"
+        aff_t, aff_c = "\U0001f7e1 Media affidabilità", "rgba(234,179,8,.32)"
     else:
-        aff_t, aff_c = "\U0001f534 Bassa affidabilit\u00e0", "rgba(239,68,68,.32)"
+        aff_t, aff_c = "\U0001f534 Bassa affidabilità", "rgba(239,68,68,.32)"
 
     ec_tmin_oggi = d["temperature_2m_min_ecmwf_ifs025"][0]
     ec_tmax_oggi = d["temperature_2m_max_ecmwf_ifs025"][0]
@@ -495,7 +511,7 @@ def crea_pagina(loc, altri_dati):
 
     wc_html = ""
     for nome_w, url_w in loc["wc_list"]:
-        wc_html += f"<a class=\x27wc-btn\x27 href=\x27{url_w}\x27 target=\x27_blank\x27 rel=\x27noopener\x27>\U0001f4f7 {nome_w} \u2197</a>"
+        wc_html += f"<a class='wc-btn' href='{url_w}' target='_blank' rel='noopener'>\U0001f4f7 {nome_w} \u2197</a>"
 
     prec_48 = [round(x or 0, 1) for x in (h.get("precipitation_ecmwf_ifs025") or [0]*48)[:48]]
 
@@ -504,24 +520,29 @@ def crea_pagina(loc, altri_dati):
     confronto_html = ""
     if altra_loc:
         altro_nome_js = json.dumps(altra_loc["nome"])
-        confronto_html = f"<div class=\x27cmp-bar\x27 id=\x27cmp-box\x27>\u2696\ufe0f Confronto live con <b>{altra_loc['nome']}</b>: calcolo in corso...</div>"
+        confronto_html = f"<div class='cmp-bar' id='cmp-box'>\u2696\ufe0f Confronto live con <b>{altra_loc['nome']}</b>: calcolo in corso...</div>"
         confronto_js = f"""
         fetch("{BASE_API}?latitude={altra_loc['lat']}&longitude={altra_loc['lon']}&current=temperature_2m&timezone=Europe%2FRome")
         .then(r=>r.json()).then(d2=>{{
             const t1=parseFloat(document.getElementById('tp').dataset.val);
-            const t2=d2.current.temperature_2m;
+            const t2=d2 && d2.current ? d2.current.temperature_2m : NaN;
             const altroNome={altro_nome_js};
-            if(!isNaN(t1)){{
+            if(!isNaN(t1) && typeof t2==='number' && !isNaN(t2)){{
                 const diff=Math.round((t2-t1)*10)/10;
                 const segno=diff>0?'+':'';
                 const inv=(locAlt < {altra_loc['alt']} && diff > 0) ? ' \u2022 \u26a0\ufe0f <b>Inversione termica in atto!</b>' : (locAlt > {altra_loc['alt']} && diff < 0) ? ' \u2022 \u26a0\ufe0f <b>Inversione termica in atto!</b>' : '';
                 document.getElementById('cmp-box').innerHTML=`\u2696\ufe0f <b>${{altroNome}}</b> (${{Math.round(t2*10)/10}}\u00b0): scarto <b>${{segno}}${{diff}}\u00b0</b>${{inv}}`;
+            }} else {{
+                document.getElementById('cmp-box').style.display='none';
             }}
         }}).catch(()=>{{document.getElementById('cmp-box').style.display='none'}});
         """
 
-    nav = "<div class=\x27nav\x27>" + "".join(f"<a href=\x27{x['file']}\x27 class=\x27nt {'act' if x['id']==loc['id'] else ''}\x27>{x['icona']} {x['nome']}</a>" for x in LOCALITA) + "</div>"
-    svg = "data:image/svg+xml,%3Csvg xmlns=\x27http://www.w3.org/2000/svg\x27 viewBox=\x270 0 180 180\x27%3E%3Crect width=\x27180\x27 height=\x27180\x27 rx=\x2740\x27 fill=\x27%231e3a8a\x27/%3E%3Ccircle cx=\x2770\x27 cy=\x2772\x27 r=\x2730\x27 fill=\x27%23facc15\x27/%3E%3Cpath d=\x27M125 125H62c-15 0-27-11-27-26 0-13 10-24 23-26 5-16 20-27 37-27 21 0 38 17 38 38 0 2 0 4-1 6 11 3 19 13 19 25 0 14-12 26-26 26z\x27 fill=\x27%23fff\x27/%3E%3C/svg%3E"
+    nav = "<div class='nav'>" + "".join(
+        f"<a href='{x['file']}' class='nt {'act' if x['id']==loc['id'] else ''}'>{x['icona']} {x['nome']}</a>"
+        for x in LOCALITA
+    ) + "</div>"
+    svg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231e3a8a'/%3E%3Ccircle cx='70' cy='72' r='30' fill='%23facc15'/%3E%3Cpath d='M125 125H62c-15 0-27-11-27-26 0-13 10-24 23-26 5-16 20-27 37-27 21 0 38 17 38 38 0 2 0 4-1 6 11 3 19 13 19 25 0 14-12 26-26 26z' fill='%23fff'/%3E%3C/svg%3E"
 
     rtmin_txt = f"{rtmin}\u00b0" if rtmin is not None else "N/D"
     rtmax_txt = f"{rtmax}\u00b0" if rtmax is not None else "N/D"
@@ -572,9 +593,9 @@ h2{{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:s
 <div class="hr"><div>Min <b>{ec_tmin_oggi}\u00b0</b> / Max <b>{ec_tmax_oggi}\u00b0</b> \u2022 UR <b><span id="ur">--</span>%</b></div><div class="aff">{aff_t}</div></div></div>
 {confronto_html}
 {allerte_html}
-{ai_html}
 <div class="card"><h2>\u23f1\ufe0f PROSSIME 24 ORE (ECMWF) <span class="muted">\U0001f7e2 Asciutto \u2022 \U0001f534 Pioggia</span></h2><div class="hs" id="ho">Caricamento...</div></div>
 <div class="card"><h2>\U0001f4c5 PREVISIONE 7 GIORNI <span class="muted">ECMWF \u2022 Min/Max &amp; 0\u00b0C</span></h2><div class="hs">{giorni_html}</div></div>
+{ai_html}
 
 <details id="a1"><summary><span>\U0001f4e1 Radar Precipitazioni ({loc['nome']})</span><span class="hint">Apri \u25bc</span></summary><div class="ab">
 <div id="rbox"><div id="rmap"></div><div class="rctrl"><div style="display:flex;gap:6px"><button class="rbtn" id="rbtn">\u23f8 Pausa</button><button class="rbtn" id="rfs" style="background:#0284c7">\u26f6 Tutto schermo</button></div><span id="rtm" style="font-size:.78rem;font-weight:700">Caricamento radar...</span></div></div>
@@ -596,6 +617,10 @@ h2{{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:s
 <script>
 const locAlt = {loc['alt']};
 let rInit=false,rPlay=true;
+document.getElementById('a_boll').addEventListener('toggle',e=>{{
+  e.target.querySelector('.hint').textContent=e.target.open?'Chiudi \u25b2':'Apri \u25bc';
+}});
+
 document.getElementById('a1').addEventListener('toggle',e=>{{
   e.target.querySelector('.hint').textContent=e.target.open?'Chiudi \u25b2':'Apri \u25bc';
   if(!e.target.open)return;
@@ -665,8 +690,13 @@ function caricaLive(){{
   const ts=Date.now();
   const uEc="{BASE_API}?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m&models=ecmwf_ifs025&forecast_days=2&timezone=Europe%2FRome&_="+ts;
   const uZt="{BASE_API}?latitude={lat}&longitude={lon}&hourly=freezing_level_height&models=gfs_seamless&forecast_days=2&timezone=Europe%2FRome&_="+ts;
-  Promise.all([fetch(uEc).then(r=>r.json()), fetch(uZt).then(r=>r.json()).catch(()=>null)]).then(([d, dZt])=>{{
-    const c=d.current,info=mi(c.weather_code);
+  Promise.all([
+    fetch(uEc).then(r=>{{if(!r.ok)throw new Error(r.status);return r.json();}}),
+    fetch(uZt).then(r=>r.ok?r.json():null).catch(()=>null)
+  ]).then(([d, dZt])=>{{
+    const c=d&&d.current?d.current:null;
+    if(!c){{document.getElementById('ol').textContent='err live';return;}}
+    const info=mi(c.weather_code);
     const tpEl=document.getElementById('tp');
     tpEl.textContent=Math.round(c.temperature_2m*10)/10+'\u00b0';
     tpEl.dataset.val=c.temperature_2m;
@@ -674,15 +704,16 @@ function caricaLive(){{
     document.getElementById('ds').textContent=info[1];
     document.getElementById('ur').textContent=c.relative_humidity_2m;
     document.getElementById('ol').textContent='ore '+c.time.split('T')[1];
-    const h=d.hourly;let s=h.time.findIndex(t=>t.startsWith(c.time.slice(0,13)));if(s<0)s=0;
+    const h=d.hourly||{{time:[]}};
+    let s=(h.time||[]).findIndex(t=>t.startsWith(c.time.slice(0,13)));if(s<0)s=0;
     const wet=[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99];let out='';
-    const temps=h.temperature_2m_ecmwf_ifs025||h.temperature_2m;
-    const precs=h.precipitation_ecmwf_ifs025||h.precipitation;
-    const codes=h.weather_code_ecmwf_ifs025||h.weather_code;
-    const winds=h.wind_speed_10m_ecmwf_ifs025||h.wind_speed_10m;
-    const wdirs=h.wind_direction_10m_ecmwf_ifs025||h.wind_direction_10m;
+    const temps=h.temperature_2m_ecmwf_ifs025||h.temperature_2m||[];
+    const precs=h.precipitation_ecmwf_ifs025||h.precipitation||[];
+    const codes=h.weather_code_ecmwf_ifs025||h.weather_code||[];
+    const winds=h.wind_speed_10m_ecmwf_ifs025||h.wind_speed_10m||[];
+    const wdirs=h.wind_direction_10m_ecmwf_ifs025||h.wind_direction_10m||[];
     const zts=(dZt&&dZt.hourly&&(dZt.hourly.freezing_level_height_gfs_seamless||dZt.hourly.freezing_level_height))||[];
-    for(let i=s;i<Math.min(s+24,h.time.length);i++){{
+    for(let i=s;i<Math.min(s+24,(h.time||[]).length);i++){{
       const o=h.time[i].slice(11,16),g=(i>s&&o==='00:00')?h.time[i].slice(8,10)+'/'+h.time[i].slice(5,7):o;
       const cd=codes[i],pr=precs[i]||0,wn=Math.round(winds[i]||0),wd=windDir(wdirs[i]);
       const zt=(zts[i]!==null&&zts[i]!==undefined)?Math.round(zts[i]):null;
@@ -694,7 +725,7 @@ function caricaLive(){{
     }}
     document.getElementById('ho').innerHTML=out;
     {confronto_js}
-  }});
+  }}).catch(()=>{{document.getElementById('ol').textContent='err live';}});
 }}
 caricaLive();
 </script></body></html>"""
