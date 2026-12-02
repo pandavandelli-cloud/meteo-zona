@@ -13,8 +13,9 @@ from google import genai
 TZ = ZoneInfo("Europe/Rome")
 STORICO_FILE = "storico_meteo.csv"
 BOLLETTINO_FILE = "bollettini_bigiornalieri.json"
+CACHE_MODELLI_FILE = "modelli_cache.json"
 BASE_API = "https://api.open-meteo.com/v1/forecast"
-HEADERS = {"User-Agent": "MeteoMultiZonaApp/4.2"}
+HEADERS = {"User-Agent": "MeteoMultiZonaApp/4.3"}
 
 LOCALITA = [
     {
@@ -59,41 +60,87 @@ def _allowed_gai_family():
 # Forza IPv4 per evitare timeout SSL/handshake su IPv6 nei runner GitHub Actions verso Cloudflare/Open-Meteo
 urllib3_cn.allowed_gai_family = _allowed_gai_family
 
-HTTP_SESSION = requests.Session()
-HTTP_SESSION.headers.update(HEADERS)
+
+def _nuova_sessione():
+    s = requests.Session()
+    s.headers.update(HEADERS)
+    return s
+
+
+HTTP_SESSION = _nuova_sessione()
 
 
 def get_with_retry(url, params, retries=5):
+    global HTTP_SESSION
     for i in range(retries):
         try:
-            r = HTTP_SESSION.get(url, params=params, timeout=(25, 45))
+            r = HTTP_SESSION.get(url, params=params, timeout=(15, 75))
             r.raise_for_status()
             return r.json()
         except requests.exceptions.RequestException as e:
             print(f"Errore tentativo {i+1}/{retries}: {e}", flush=True)
+            try:
+                HTTP_SESSION.close()
+            except Exception:
+                pass
+            HTTP_SESSION = _nuova_sessione()
             if i == retries - 1:
                 raise
-            time.sleep(5 * (i + 1))
+            time.sleep(3 * (i + 1))
 
 
 def scarica_modelli(lat, lon):
     print(f"Scarico modelli 7 giorni ({lat},{lon})...", flush=True)
-    params = {
-        "latitude": lat,
-        "longitude": lon,
-        "daily": ["weather_code", "temperature_2m_max", "temperature_2m_min", "precipitation_sum"],
-        "hourly": [
-            "temperature_2m",
-            "precipitation",
-            "pressure_msl",
-            "geopotential_height_500hPa",
-            "freezing_level_height",
-        ],
-        "models": ["ecmwf_ifs025", "gfs_seamless", "icon_seamless"],
-        "timezone": "Europe/Rome",
-        "forecast_days": 7,
-    }
-    return get_with_retry(BASE_API, params)
+    richieste = [
+        (
+            "ecmwf_ifs025",
+            ["weather_code", "temperature_2m_max", "temperature_2m_min", "precipitation_sum"],
+            ["temperature_2m", "precipitation", "pressure_msl", "geopotential_height_500hPa"],
+        ),
+        (
+            "gfs_seamless",
+            ["temperature_2m_max", "temperature_2m_min", "precipitation_sum"],
+            ["pressure_msl", "geopotential_height_500hPa", "freezing_level_height"],
+        ),
+        (
+            "icon_seamless",
+            ["temperature_2m_max", "temperature_2m_min", "precipitation_sum"],
+            [],
+        ),
+    ]
+
+    risultato = {"daily": {}, "hourly": {}}
+    for mod, daily_vars, hourly_vars in richieste:
+        params = {
+            "latitude": lat,
+            "longitude": lon,
+            "daily": daily_vars,
+            "models": mod,
+            "timezone": "Europe/Rome",
+            "forecast_days": 7,
+        }
+        if hourly_vars:
+            params["hourly"] = hourly_vars
+
+        dati = get_with_retry(BASE_API, params)
+
+        for k, v in dati.get("daily", {}).items():
+            if k == "time":
+                risultato["daily"]["time"] = v
+            else:
+                chiave = k if k.endswith(f"_{mod}") else f"{k}_{mod}"
+                risultato["daily"][chiave] = v
+
+        for k, v in dati.get("hourly", {}).items():
+            if k == "time":
+                risultato["hourly"]["time"] = v
+            else:
+                chiave = k if k.endswith(f"_{mod}") else f"{k}_{mod}"
+                risultato["hourly"][chiave] = v
+
+        time.sleep(0.5)
+
+    return risultato
 
 
 def giorno_str(data_s, idx):
@@ -735,6 +782,31 @@ caricaLive();
 
 
 if __name__ == "__main__":
-    dati_modelli = {loc["id"]: scarica_modelli(loc["lat"], loc["lon"]) for loc in LOCALITA}
+    cache_modelli = {}
+    if os.path.exists(CACHE_MODELLI_FILE):
+        try:
+            with open(CACHE_MODELLI_FILE, "r", encoding="utf-8") as f:
+                cache_modelli = json.load(f)
+        except Exception:
+            cache_modelli = {}
+
+    dati_modelli = {}
+    for loc in LOCALITA:
+        try:
+            dati_modelli[loc["id"]] = scarica_modelli(loc["lat"], loc["lon"])
+            cache_modelli[loc["id"]] = dati_modelli[loc["id"]]
+        except Exception as err:
+            print(f"ATTENZIONE: uso cache per {loc['nome']} ({err})", flush=True)
+            if loc["id"] in cache_modelli:
+                dati_modelli[loc["id"]] = cache_modelli[loc["id"]]
+            else:
+                raise
+
+    try:
+        with open(CACHE_MODELLI_FILE, "w", encoding="utf-8") as f:
+            json.dump(cache_modelli, f)
+    except Exception:
+        pass
+
     for loc in LOCALITA:
         crea_pagina(loc, dati_modelli)
