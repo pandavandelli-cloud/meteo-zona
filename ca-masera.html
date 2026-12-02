@@ -10,7 +10,7 @@
 .nt{flex:1;text-align:center;text-decoration:none;padding:11px 8px;border-radius:9px;font-size:.98rem;font-weight:800;color:#475569;transition:all .15s}.nt.act{background:#fff;color:#1e3a8a;box-shadow:0 2px 6px rgba(0,0,0,.1)}
 .hero{background:linear-gradient(135deg,#1e3a8a,#3b82f6);color:#fff;border-radius:12px;padding:9px 12px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
 .hl{display:flex;align-items:center;gap:8px}.nic{font-size:1.6rem}.ntm{font-size:1.5rem;font-weight:800}.hloc{font-size:.88rem;font-weight:700}.hsub{font-size:.68rem;opacity:.9}
-.hr{text-align:right;font-size:.72rem;line-height:1.35}.aff{display:inline-block;background:rgba(34,197,94,.28);padding:1px 6px;border-radius:5px;font-weight:600;font-size:.68rem}
+.hr{text-align:right;font-size:.72rem;line-height:1.35}.aff{display:inline-block;background:rgba(234,179,8,.32);padding:1px 6px;border-radius:5px;font-weight:600;font-size:.68rem}
 .rf-btn{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:6px;padding:2px 7px;font-size:.68rem;font-weight:700;cursor:pointer;margin-left:4px}
 .cmp-bar{background:#fff;border-radius:10px;padding:7px 12px;margin-bottom:8px;font-size:.78rem;color:#334155;box-shadow:0 1px 4px rgba(0,0,0,.04);border-left:3px solid #3b82f6}
 .al-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
@@ -39,13 +39,13 @@ h2{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:sp
 .c1{color:#0284c7}.c2{color:#ea580c}.ieri{background:#f8fafc;padding:8px 10px;border-radius:8px;font-size:.84rem;margin-bottom:8px;border-left:3px solid #3b82f6}
 .score-grid{display:flex;gap:8px}.pill{flex:1;background:#eff6ff;border-radius:8px;padding:7px;text-align:center}.pill strong{display:block;font-size:.72rem;color:#1e40af}.pill span{display:block;font-size:1.1rem;font-weight:800;color:#1d4ed8}.pill small{font-size:.65rem;color:#475569;display:block}
 </style></head><body><div class="c"><div class='nav'><a href='index.html' class='nt '>📍 Scandiano</a><a href='ca-masera.html' class='nt act'>🏔️ Ca' Masera</a></div>
-<div class="hero"><div class="hl"><div class="nic" id="ic">🌤️</div><div class="ntm" id="tp">--°</div><div><div class="hloc">Ca' Masera • <span id="ds" style="font-weight:400">Live</span></div><div class="hsub">ECMWF 01/12 23:12 • <span id="ol">agg...</span> <button class="rf-btn" onclick="caricaLive()">↻</button></div></div></div>
-<div class="hr"><div>Min <b>-3.3°</b> / Max <b>2.1°</b> • UR <b><span id="ur">--</span>%</b></div><div class="aff">🟢 Alta affidabilità</div></div></div>
+<div class="hero"><div class="hl"><div class="nic" id="ic">🌤️</div><div class="ntm" id="tp">--°</div><div><div class="hloc">Ca' Masera • <span id="ds" style="font-weight:400">Live</span></div><div class="hsub">ECMWF 02/12 10:05 • <span id="ol">agg...</span> <button class="rf-btn" onclick="caricaLive()">↻</button></div></div></div>
+<div class="hr"><div>Min <b>-2.8°</b> / Max <b>5.4°</b> • UR <b><span id="ur">--</span>%</b></div><div class="aff">🟡 Media affidabilità</div></div></div>
 <div class='cmp-bar' id='cmp-box'>⚖️ Confronto live con <b>Scandiano</b>: calcolo in corso...</div>
-<div class='al-bar'><span class='al-badge al-ice'>❄️ Rischio gelata (-3.3°)</span></div>
-<div class="card" style="border-left:4px solid #1e3a8a;"><h2>🌙 BOLLETTINO SERALE (168 ORE) <span class="muted">Agg. 01/12 23:12</span></h2><div class="ai-txt"><div style="margin:0 0 10px 0;"><strong>🔬 Analisi generale (ECMWF vs GFS • Orizzonte 168 ore):</strong><ul style="margin:6px 0 0 18px;padding:0;line-height:1.45;"><li><b>Impianto sinottico e geopotenziali:</b> pressione al suolo media tra 1029 e 1034 hPa per ECMWF contro 1026–1034 hPa per GFS; geopotenziale Z500 compreso tra 5651 e 5786 m (ECMWF) e 5563–5767 m (GFS). Zero termico tra 440 m e 3020 m nelle 168 ore.</li><li><b>Segnale precipitativo (168h):</b> cumulata totale <b>0 mm</b> su ECMWF (nessun passaggio rilevante) contro <b>1.6 mm</b> su GFS (07/12 (1.6 mm)).</li><li><b>Possibili sviluppi e movimento delle configurazioni:</b> <b>Circolazione di transizione e ondulazioni del flusso:</b> Z500 in oscillazione contenuta (-10 m ECMWF, -96 m GFS; variazione barica +2.5 hPa). Il bivio evolutivo alle 120–168 ore si gioca tra la tenuta del promontorio con stabilità/inversioni e l'affondo di una saccatura o rientro fresco orientale in caso di spostamento dell'asse anticiclonico verso ovest.</li></ul></div><div style="margin:0;background:#f8fafc;padding:10px 12px;border-radius:8px;border-left:3px solid #0284c7;line-height:1.45;"><strong>🗣️ In parole povere, che tempo farà nei prossimi 7 giorni?</strong><br>Quadro settimanale prevalentemente asciutto su Ca' Masera (0 mm ECMWF / 1.6 mm GFS), con fasi stabili alternate a possibili velature o foschie. Su Ca' Masera (820 m) il focus resta su esposizione appenninica, inversioni in valle, ventilazione, precipitazioni o quota neve nell'evoluzione tra inizio settimana e fine periodo.</div></div></div>
+<div class='al-bar'><span class='al-badge al-ice'>❄️ Rischio gelata (-2.8°)</span></div>
 <div class="card"><h2>⏱️ PROSSIME 24 ORE (ECMWF) <span class="muted">🟢 Asciutto • 🔴 Pioggia</span></h2><div class="hs" id="ho">Caricamento...</div></div>
-<div class="card"><h2>📅 PREVISIONE 7 GIORNI <span class="muted">ECMWF • Min/Max &amp; 0°C</span></h2><div class="hs"><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Oggi <span class='sub'>01/12</span></div><div class='hi'>⛅</div><div class='htp'><span class='c1'>-3°</span>/<span class='c2'>2°</span></div><div class='hrn'></div><div class='hzt'>0°:440m</div><div class='dds' style='margin-top:3px'>Poco nuv.</div></div><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Domani <span class='sub'>02/12</span></div><div class='hi'>☀️</div><div class='htp'><span class='c1'>-3°</span>/<span class='c2'>5°</span></div><div class='hrn'></div><div class='hzt'>0°:460m</div><div class='dds' style='margin-top:3px'>Sereno</div></div><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Gio <span class='sub'>03/12</span></div><div class='hi'>☀️</div><div class='htp'><span class='c1'>0°</span>/<span class='c2'>9°</span></div><div class='hrn'></div><div class='hzt'>0°:840m</div><div class='dds' style='margin-top:3px'>Sereno</div></div><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Ven <span class='sub'>04/12</span></div><div class='hi'>☀️</div><div class='htp'><span class='c1'>1°</span>/<span class='c2'>9°</span></div><div class='hrn'></div><div class='hzt'>0°:810m</div><div class='dds' style='margin-top:3px'>Sereno</div></div><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Sab <span class='sub'>05/12</span></div><div class='hi'>☀️</div><div class='htp'><span class='c1'>0°</span>/<span class='c2'>7°</span></div><div class='hrn'></div><div class='hzt'>0°:910m</div><div class='dds' style='margin-top:3px'>Sereno</div></div><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Dom <span class='sub'>06/12</span></div><div class='hi'>⛅</div><div class='htp'><span class='c1'>-4°</span>/<span class='c2'>2°</span></div><div class='hrn'></div><div class='hzt'>0°:590m</div><div class='dds' style='margin-top:3px'>Poco nuv.</div></div><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Lun <span class='sub'>07/12</span></div><div class='hi'>☁️</div><div class='htp'><span class='c1'>-5°</span>/<span class='c2'>2°</span></div><div class='hrn'></div><div class='hzt'>0°:530m</div><div class='dds' style='margin-top:3px'>Nuvoloso</div></div></div></div>
+<div class="card"><h2>📅 PREVISIONE 7 GIORNI <span class="muted">ECMWF • Min/Max &amp; 0°C</span></h2><div class="hs"><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Oggi <span class='sub'>02/12</span></div><div class='hi'>☀️</div><div class='htp'><span class='c1'>-3°</span>/<span class='c2'>5°</span></div><div class='hrn'></div><div class='hzt'>0°:450m</div><div class='dds' style='margin-top:3px'>Sereno</div></div><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Domani <span class='sub'>03/12</span></div><div class='hi'>☀️</div><div class='htp'><span class='c1'>0°</span>/<span class='c2'>9°</span></div><div class='hrn'></div><div class='hzt'>0°:850m</div><div class='dds' style='margin-top:3px'>Sereno</div></div><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Ven <span class='sub'>04/12</span></div><div class='hi'>☀️</div><div class='htp'><span class='c1'>1°</span>/<span class='c2'>9°</span></div><div class='hrn'></div><div class='hzt'>0°:1210m</div><div class='dds' style='margin-top:3px'>Sereno</div></div><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Sab <span class='sub'>05/12</span></div><div class='hi'>☀️</div><div class='htp'><span class='c1'>0°</span>/<span class='c2'>7°</span></div><div class='hrn'></div><div class='hzt'>0°:1000m</div><div class='dds' style='margin-top:3px'>Sereno</div></div><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Dom <span class='sub'>06/12</span></div><div class='hi'>⛅</div><div class='htp'><span class='c1'>-4°</span>/<span class='c2'>3°</span></div><div class='hrn'></div><div class='hzt'>0°:640m</div><div class='dds' style='margin-top:3px'>Poco nuv.</div></div><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Lun <span class='sub'>07/12</span></div><div class='hi'>⛅</div><div class='htp'><span class='c1'>-6°</span>/<span class='c2'>2°</span></div><div class='hrn'></div><div class='hzt'>0°:570m</div><div class='dds' style='margin-top:3px'>Poco nuv.</div></div><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Mar <span class='sub'>08/12</span></div><div class='hi'>☀️</div><div class='htp'><span class='c1'>-5°</span>/<span class='c2'>4°</span></div><div class='hrn'></div><div class='hzt'>0°:800m</div><div class='dds' style='margin-top:3px'>Sereno</div></div></div></div>
+<details id="a_boll" style="border-left:4px solid #1e3a8a;"><summary><span>☀️ BOLLETTINO MATTUTINO (168 ORE) <span class="muted">Agg. 02/12 10:05</span></span><span class="hint">Apri ▼</span></summary><div class="ab"><div class="ai-txt"><div style="margin:0 0 10px 0;"><strong>🔬 Analisi generale (ECMWF vs GFS • Orizzonte 168 ore):</strong><ul style="margin:6px 0 0 18px;padding:0;line-height:1.45;"><li><b>Impianto sinottico e geopotenziali:</b> pressione al suolo media tra 1030 e 1036 hPa per ECMWF contro 1030–1034 hPa per GFS; geopotenziale Z500 compreso tra 5644 e 5785 m (ECMWF) e 5643–5773 m (GFS). Zero termico tra 450 m e 3060 m nelle 168 ore.</li><li><b>Segnale precipitativo (168h):</b> cumulata totale <b>0 mm</b> su ECMWF (nessun passaggio rilevante) contro <b>0 mm</b> su GFS (nessun passaggio rilevante).</li><li><b>Possibili sviluppi e movimento delle configurazioni:</b> <b>Cedimento anticiclonico e apertura a saccature:</b> geopotenziali in flessione (-90 m ECMWF, -86 m GFS) e pressione in calo (-0.0 hPa). Lo scenario principale vede l'avvicinamento di correnti instabili atlantiche/nord-occidentali; l'ipotesi alternativa resta legata a un rallentamento della saccatura ad ovest con richiamo mite meridionale in quota.</li></ul></div><div style="margin:0;background:#f8fafc;padding:10px 12px;border-radius:8px;border-left:3px solid #0284c7;line-height:1.45;"><strong>🗣️ In parole povere, che tempo farà nei prossimi 7 giorni?</strong><br>Quadro settimanale prevalentemente asciutto su Ca' Masera (0 mm ECMWF / 0 mm GFS), con fasi stabili alternate a possibili velature o foschie. Su Ca' Masera (820 m) il focus resta su esposizione appenninica, inversioni in valle, ventilazione, precipitazioni o quota neve nell'evoluzione tra inizio settimana e fine periodo.</div></div></div></details>
 
 <details id="a1"><summary><span>📡 Radar Precipitazioni (Ca' Masera)</span><span class="hint">Apri ▼</span></summary><div class="ab">
 <div id="rbox"><div id="rmap"></div><div class="rctrl"><div style="display:flex;gap:6px"><button class="rbtn" id="rbtn">⏸ Pausa</button><button class="rbtn" id="rfs" style="background:#0284c7">⛶ Tutto schermo</button></div><span id="rtm" style="font-size:.78rem;font-weight:700">Caricamento radar...</span></div></div>
@@ -60,13 +60,17 @@ h2{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:sp
 </div></details>
 
 <details id="a_pag"><summary><span>🏆 Pagella Modelli & Dati Ieri</span><span class="hint">Apri ▼</span></summary><div class="ab">
-<div class="ieri"><b>Ieri (30/11):</b> Min <b class="c1">-1.7°</b> / Max <b class="c2">2.4°</b> • Pioggia: <b>0.0mm</b></div><p class='muted'>Raccolta dati avviata oggi. Pagella disponibile da domani!</p>
+<div class="ieri"><b>Ieri (01/12):</b> Min <b class="c1">-2.5°</b> / Max <b class="c2">2.3°</b> • Pioggia: <b>0.0mm</b></div><div class='score-grid'><div class='pill'><strong>ECMWF</strong><span>94%</span><small>Max ±0.2° • Min ±1.0°</small></div><div class='pill'><strong>ICON</strong><span>98%</span><small>Max ±0.2° • Min ±0.3°</small></div><div class='pill'><strong>GFS</strong><span>92%</span><small>Max ±0.6° • Min ±0.9°</small></div></div>
 </div></details>
 
 </div>
 <script>
 const locAlt = 820;
 let rInit=false,rPlay=true;
+document.getElementById('a_boll').addEventListener('toggle',e=>{
+  e.target.querySelector('.hint').textContent=e.target.open?'Chiudi ▲':'Apri ▼';
+});
+
 document.getElementById('a1').addEventListener('toggle',e=>{
   e.target.querySelector('.hint').textContent=e.target.open?'Chiudi ▲':'Apri ▼';
   if(!e.target.open)return;
@@ -108,7 +112,7 @@ document.getElementById('a2').addEventListener('toggle',e=>{
       data:{
         labels:["00:00", "01:00", "02:00", "03:00", "04:00", "05:00", "06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00", "22:00", "23:00", "00:00", "01:00", "02:00", "03:00", "04:00", "05:00", "06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00", "22:00", "23:00"],
         datasets:[
-          {label:'ECMWF °C',data:[-2.8, -2.8, -2.8, -2.6, -2.6, -2.8, -3.2, -3.0, -1.9, -0.3, 0.9, 1.6, 1.9, 1.9, 1.3, 0.5, -0.4, -1.1, -1.7, -2.2, -2.5, -2.6, -2.7, -2.7, -2.7, -2.5, -2.3, -2.0, -1.7, -1.6, -1.4, -0.8, 0.7, 2.7, 4.2, 5.1, 5.5, 5.4, 4.4, 2.8, 1.5, 0.9, 0.5, 0.3, 0.2, 0.2, 0.3, 0.4],borderColor:'#2563eb',backgroundColor:'#2563eb',tension:.3,pointRadius:1.5,yAxisID:'y'},
+          {label:'ECMWF °C',data:[-2.8, -2.8, -2.7, -2.4, -2.0, -1.8, -1.6, -0.9, 0.7, 2.8, 4.4, 5.2, 5.5, 5.4, 4.4, 2.9, 1.7, 1.0, 0.5, 0.2, 0.1, 0.0, 0.0, 0.1, 0.1, 0.2, 0.4, 0.5, 0.6, 0.3, -0.1, 0.3, 2.3, 5.0, 7.1, 8.2, 8.8, 8.6, 7.2, 5.1, 3.4, 2.7, 2.3, 2.1, 1.9, 1.8, 1.8, 1.8],borderColor:'#2563eb',backgroundColor:'#2563eb',tension:.3,pointRadius:1.5,yAxisID:'y'},
           {type:'bar',label:'Pioggia mm',data:[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],backgroundColor:'rgba(14,165,233,0.38)',borderColor:'#0284c7',borderWidth:1,yAxisID:'y1'}
         ]
       },
@@ -136,8 +140,13 @@ function caricaLive(){
   const ts=Date.now();
   const uEc="https://api.open-meteo.com/v1/forecast?latitude=44.3186056&longitude=10.7476027&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m&models=ecmwf_ifs025&forecast_days=2&timezone=Europe%2FRome&_="+ts;
   const uZt="https://api.open-meteo.com/v1/forecast?latitude=44.3186056&longitude=10.7476027&hourly=freezing_level_height&models=gfs_seamless&forecast_days=2&timezone=Europe%2FRome&_="+ts;
-  Promise.all([fetch(uEc).then(r=>r.json()), fetch(uZt).then(r=>r.json()).catch(()=>null)]).then(([d, dZt])=>{
-    const c=d.current,info=mi(c.weather_code);
+  Promise.all([
+    fetch(uEc).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}),
+    fetch(uZt).then(r=>r.ok?r.json():null).catch(()=>null)
+  ]).then(([d, dZt])=>{
+    const c=d&&d.current?d.current:null;
+    if(!c){document.getElementById('ol').textContent='err live';return;}
+    const info=mi(c.weather_code);
     const tpEl=document.getElementById('tp');
     tpEl.textContent=Math.round(c.temperature_2m*10)/10+'°';
     tpEl.dataset.val=c.temperature_2m;
@@ -145,15 +154,16 @@ function caricaLive(){
     document.getElementById('ds').textContent=info[1];
     document.getElementById('ur').textContent=c.relative_humidity_2m;
     document.getElementById('ol').textContent='ore '+c.time.split('T')[1];
-    const h=d.hourly;let s=h.time.findIndex(t=>t.startsWith(c.time.slice(0,13)));if(s<0)s=0;
+    const h=d.hourly||{time:[]};
+    let s=(h.time||[]).findIndex(t=>t.startsWith(c.time.slice(0,13)));if(s<0)s=0;
     const wet=[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99];let out='';
-    const temps=h.temperature_2m_ecmwf_ifs025||h.temperature_2m;
-    const precs=h.precipitation_ecmwf_ifs025||h.precipitation;
-    const codes=h.weather_code_ecmwf_ifs025||h.weather_code;
-    const winds=h.wind_speed_10m_ecmwf_ifs025||h.wind_speed_10m;
-    const wdirs=h.wind_direction_10m_ecmwf_ifs025||h.wind_direction_10m;
+    const temps=h.temperature_2m_ecmwf_ifs025||h.temperature_2m||[];
+    const precs=h.precipitation_ecmwf_ifs025||h.precipitation||[];
+    const codes=h.weather_code_ecmwf_ifs025||h.weather_code||[];
+    const winds=h.wind_speed_10m_ecmwf_ifs025||h.wind_speed_10m||[];
+    const wdirs=h.wind_direction_10m_ecmwf_ifs025||h.wind_direction_10m||[];
     const zts=(dZt&&dZt.hourly&&(dZt.hourly.freezing_level_height_gfs_seamless||dZt.hourly.freezing_level_height))||[];
-    for(let i=s;i<Math.min(s+24,h.time.length);i++){
+    for(let i=s;i<Math.min(s+24,(h.time||[]).length);i++){
       const o=h.time[i].slice(11,16),g=(i>s&&o==='00:00')?h.time[i].slice(8,10)+'/'+h.time[i].slice(5,7):o;
       const cd=codes[i],pr=precs[i]||0,wn=Math.round(winds[i]||0),wd=windDir(wdirs[i]);
       const zt=(zts[i]!==null&&zts[i]!==undefined)?Math.round(zts[i]):null;
@@ -168,17 +178,19 @@ function caricaLive(){
         fetch("https://api.open-meteo.com/v1/forecast?latitude=44.598&longitude=10.695&current=temperature_2m&timezone=Europe%2FRome")
         .then(r=>r.json()).then(d2=>{
             const t1=parseFloat(document.getElementById('tp').dataset.val);
-            const t2=d2.current.temperature_2m;
+            const t2=d2 && d2.current ? d2.current.temperature_2m : NaN;
             const altroNome="Scandiano";
-            if(!isNaN(t1)){
+            if(!isNaN(t1) && typeof t2==='number' && !isNaN(t2)){
                 const diff=Math.round((t2-t1)*10)/10;
                 const segno=diff>0?'+':'';
                 const inv=(locAlt < 95 && diff > 0) ? ' • ⚠️ <b>Inversione termica in atto!</b>' : (locAlt > 95 && diff < 0) ? ' • ⚠️ <b>Inversione termica in atto!</b>' : '';
                 document.getElementById('cmp-box').innerHTML=`⚖️ <b>${altroNome}</b> (${Math.round(t2*10)/10}°): scarto <b>${segno}${diff}°</b>${inv}`;
+            } else {
+                document.getElementById('cmp-box').style.display='none';
             }
         }).catch(()=>{document.getElementById('cmp-box').style.display='none'});
         
-  });
+  }).catch(()=>{document.getElementById('ol').textContent='err live';});
 }
 caricaLive();
 </script></body></html>
