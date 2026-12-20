@@ -409,7 +409,7 @@ def _costruisci_analisi_strutturata_fallback(loc, d, h, fascia):
         f'<div style="margin:0;background:#f8fafc;padding:10px 12px;border-radius:8px;border-left:3px solid #0284c7;line-height:1.45;">'
         f'<strong>\U0001f5e3\ufe0f In parole povere, che tempo farà nei prossimi 7 giorni?</strong><br>'
         f'{pioggia_semplice} Su {loc["nome"]} ({loc["alt"]} m) il focus resta su {loc["ai_focus"]} nell\'evoluzione tra inizio settimana e fine periodo.'
-        f'</div>'
+        f'</div>')
     def testo_ai(loc, d, h, ora_agg, now_it=None):
     if now_it is None:
         now_it = datetime.now(TZ)
