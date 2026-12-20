@@ -1,16 +1,16 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#1e3a8a">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231e3a8a'/%3E%3Ccircle cx='70' cy='72' r='30' fill='%23facc15'/%3E%3Cpath d='M125 125H62c-15 0-27-11-27-26 0-13 10-24 23-26 5-16 20-27 37-27 21 0 38 17 38 38 0 2 0 4-1 6 11 3 19 13 19 25 0 14-12 26-26 26z' fill='%23fff'/%3E%3C/svg%3E"><title>Meteo Scandiano</title>
-<link rel="stylesheet" href="[https://unpkg.com/leaflet@1.9.4/dist/leaflet.css](https://unpkg.com/leaflet@1.9.4/dist/leaflet.css)"/>
-<script src="[https://unpkg.com/leaflet@1.9.4/dist/leaflet.js](https://unpkg.com/leaflet@1.9.4/dist/leaflet.js)"></script><script src="[https://cdn.jsdelivr.net/npm/chart.js](https://cdn.jsdelivr.net/npm/chart.js)"></script>
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231e3a8a'/%3E%3Ccircle cx='70' cy='72' r='30' fill='%23facc15'/%3E%3Cpath d='M125 125H62c-15 0-27-11-27-26 0-13 10-24 23-26 5-16 20-27 37-27 21 0 38 17 38 38 0 2 0 4-1 6 11 3 19 13 19 25 0 14-12 26-26 26z' fill='%23fff'/%3E%3C/svg%3E"><title>Meteo Scandiano</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
 *{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#eef2f6;color:#1e293b;margin:0;padding:10px}
 .c{max-width:820px;margin:0 auto}.nav{display:flex;gap:8px;margin-bottom:10px;background:#dde4ee;padding:4px;border-radius:12px}
 .nt{flex:1;text-align:center;text-decoration:none;padding:11px 8px;border-radius:9px;font-size:.98rem;font-weight:800;color:#475569;transition:all .15s}.nt.act{background:#fff;color:#1e3a8a;box-shadow:0 2px 6px rgba(0,0,0,.1)}
 .hero{background:linear-gradient(135deg,#1e3a8a,#3b82f6);color:#fff;border-radius:12px;padding:9px 12px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
 .hl{display:flex;align-items:center;gap:8px}.nic{font-size:1.6rem}.ntm{font-size:1.5rem;font-weight:800}.hloc{font-size:.88rem;font-weight:700}.hsub{font-size:.68rem;opacity:.9}
-.hr{text-align:right;font-size:.72rem;line-height:1.35}.aff{display:inline-block;background:rgba(34,197,94,.28);padding:1px 6px;border-radius:5px;font-weight:600;font-size:.68rem}
+.hr{text-align:right;font-size:.72rem;line-height:1.35}.aff{display:inline-block;background:rgba(234,179,8,.32);padding:1px 6px;border-radius:5px;font-weight:600;font-size:.68rem}
 .rf-btn{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:6px;padding:2px 7px;font-size:.68rem;font-weight:700;cursor:pointer;margin-left:4px}
 .cmp-bar{background:#fff;border-radius:10px;padding:7px 12px;margin-bottom:8px;font-size:.78rem;color:#334155;box-shadow:0 1px 4px rgba(0,0,0,.04);border-left:3px solid #3b82f6}
 .al-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
@@ -32,20 +32,37 @@ h2{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:sp
 .rbtn{background:#1e3a8a;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:.8rem;font-weight:700;cursor:pointer}
 .wcg{display:grid;grid-template-columns:1fr;gap:8px}
 .wc-btn{display:block;text-decoration:none;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-weight:700;font-size:.88rem;padding:13px;border-radius:10px;text-align:center}
-.drow{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid #f1f5f9}.drow:last-child{border:0;padding-bottom:0}
-.dl{display:flex;align-items:center;gap:8px}.dic{font-size:1.3rem;width:24px;text-align:center}.dl b{font-size:.86rem}.sub{font-weight:400;color:#64748b;font-size:.75rem}.dds{font-size:.72rem;color:#475569;line-height:1.15}
-.rp{background:#f1f5f9;color:#64748b;padding:1px 5px;border-radius:4px;font-size:.66rem}.rp.on{background:#e0f2fe;color:#0369a1;font-weight:600}
-.dm{display:flex;gap:4px}.mb{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:4px 10px;text-align:center;font-size:.86rem;min-width:96px}.mb span{display:block;font-size:.58rem;font-weight:700;color:#64748b;line-height:1.1;margin-bottom:1px}
-.c1{color:#0284c7}.c2{color:#ea580c}.ieri{background:#f8fafc;padding:8px 10px;border-radius:8px;font-size:.84rem;margin-bottom:8px;border-left:3px solid #3b82f6}
-.score-grid{display:flex;gap:8px}.pill{flex:1;background:#eff6ff;border-radius:8px;padding:7px;text-align:center}.pill strong{display:block;font-size:.72rem;color:#1e40af}.pill span{display:block;font-size:1.1rem;font-weight:800;color:#1d4ed8}.pill small{font-size:.65rem;color:#475569;display:block}
+.sub{font-weight:400;color:#64748b;font-size:.75rem}.dds{font-size:.72rem;color:#475569;line-height:1.15}
+.c1{color:#0284c7}.c2{color:#ea580c}
+.spag-ctrl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.sbtn{flex:1;min-width:72px;background:#f1f5f9;border:1px solid #cbd5e1;color:#334155;border-radius:8px;padding:7px 8px;font-size:.76rem;font-weight:700;cursor:pointer;text-align:center}
+.sbtn.act{background:#1e3a8a;color:#fff;border-color:#1e3a8a}
+.spag-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:.76rem;margin-bottom:8px;color:#334155;background:#f8fafc;padding:6px 10px;border-radius:8px}
+.spag-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.spag-wrap{position:relative;height:270px;width:100%}
 </style></head><body><div class="c"><div class='nav'><a href='index.html' class='nt act'>📍 Scandiano</a><a href='ca-masera.html' class='nt '>🏔️ Ca' Masera</a></div>
-<div class="hero"><div class="hl"><div class="nic" id="ic">🌤️</div><div class="ntm" id="tp">--°</div><div><div class="hloc">Scandiano • <span id="ds" style="font-weight:400">Live</span></div><div class="hsub">ECMWF 20/12 09:46 • <span id="ol">agg...</span> <button class="rf-btn" onclick="caricaLive()">↻</button></div></div></div>
-<div class="hr"><div>Min <b>7.1°</b> / Max <b>13.1°</b> • UR <b><span id="ur">--</span>%</b></div><div class="aff">🟢 Alta affidabilità</div></div></div>
+<div class="hero"><div class="hl"><div class="nic" id="ic">🌤️</div><div class="ntm" id="tp" data-val="">--°</div><div><div class="hloc">Scandiano • <span id="ds" style="font-weight:400">Live</span></div><div class="hsub"><span id="ol">ECMWF 20/12 11:14</span> <button class="rf-btn" onclick="caricaLive()">↻</button></div></div></div>
+<div class="hr"><div>Min <b>7.1°</b> / Max <b>13.1°</b> • UR <b><span id="ur">--</span>%</b></div><div class="aff">🟡 Media affidabilità</div></div></div>
 <div class='cmp-bar' id='cmp-box'>⚖️ Confronto live con <b>Ca' Masera</b>: calcolo in corso...</div>
 <div class='al-bar'><span class='al-badge al-rain'>🌧️ Piogge abbondanti nelle 24h (~23 mm)</span></div>
 <div class="card"><h2>⏱️ PROSSIME 24 ORE (ECMWF) <span class="muted">🟢 Asciutto • 🔴 Pioggia</span></h2><div class="hs" id="ho">Caricamento...</div></div>
 <div class="card"><h2>📅 PREVISIONE 7 GIORNI <span class="muted">ECMWF • Min/Max &amp; 0°C</span></h2><div class="hs"><div class='hc dc' style='background:#fee2e2;border-color:#fca5a5'><div class='ht'>Oggi <span class='sub'>20/12</span></div><div class='hi'>🌧️</div><div class='htp'><span class='c1'>7°</span>/<span class='c2'>13°</span></div><div class='hrn'>💧24.3mm</div><div class='hzt'>0°:1760m</div><div class='dds' style='margin-top:3px'>Pioggia</div></div><div class='hc dc' style='background:#fee2e2;border-color:#fca5a5'><div class='ht'>Domani <span class='sub'>21/12</span></div><div class='hi'>🌦️</div><div class='htp'><span class='c1'>6°</span>/<span class='c2'>9°</span></div><div class='hrn'>💧2.0mm</div><div class='hzt'>0°:1440m</div><div class='dds' style='margin-top:3px'>Pioviggine</div></div><div class='hc dc' style='background:#fee2e2;border-color:#fca5a5'><div class='ht'>Mar <span class='sub'>22/12</span></div><div class='hi'>🌦️</div><div class='htp'><span class='c1'>2°</span>/<span class='c2'>10°</span></div><div class='hrn'>💧0.2mm</div><div class='hzt'>0°:1370m</div><div class='dds' style='margin-top:3px'>Pioviggine</div></div><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Mer <span class='sub'>23/12</span></div><div class='hi'>☁️</div><div class='htp'><span class='c1'>2°</span>/<span class='c2'>10°</span></div><div class='hrn'></div><div class='hzt'>0°:1430m</div><div class='dds' style='margin-top:3px'>Nuvoloso</div></div><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Gio <span class='sub'>24/12</span></div><div class='hi'>☁️</div><div class='htp'><span class='c1'>2°</span>/<span class='c2'>13°</span></div><div class='hrn'></div><div class='hzt'>0°:1590m</div><div class='dds' style='margin-top:3px'>Nuvoloso</div></div><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Ven <span class='sub'>25/12</span></div><div class='hi'>☁️</div><div class='htp'><span class='c1'>6°</span>/<span class='c2'>13°</span></div><div class='hrn'></div><div class='hzt'>0°:2130m</div><div class='dds' style='margin-top:3px'>Nuvoloso</div></div><div class='hc dc' style='background:#dcfce7;border-color:#86efac'><div class='ht'>Sab <span class='sub'>26/12</span></div><div class='hi'>☁️</div><div class='htp'><span class='c1'>4°</span>/<span class='c2'>12°</span></div><div class='hrn'></div><div class='hzt'>0°:1580m</div><div class='dds' style='margin-top:3px'>Nuvoloso</div></div></div></div>
-<details id="a_boll" style="border-left:4px solid #1e3a8a;"><summary><span>☀️ BOLLETTINO MATTUTINO (168 ORE) <span class="muted">Agg. 20/12 09:46</span></span><span class="hint">Apri ▼</span></summary><div class="ab"><div class="ai-txt"><div style="margin:0 0 10px 0;"><strong>🔬 Analisi generale (ECMWF vs GFS • Orizzonte 168 ore):</strong><ul style="margin:6px 0 0 18px;padding:0;line-height:1.45;"><li><b>Impianto sinottico e geopotenziali:</b> pressione al suolo media tra 999 e 1027 hPa per ECMWF contro 999–1030 hPa per GFS; geopotenziale Z500 compreso tra 5420 e 5696 m (ECMWF) e 5424–5658 m (GFS). Zero termico tra 1370 m e 2800 m nelle 168 ore.</li><li><b>Segnale precipitativo (168h):</b> cumulata totale <b>26.5 mm</b> su ECMWF (20/12 (24.3 mm), 21/12 (2.0 mm)) contro <b>24.0 mm</b> su GFS (20/12 (19.9 mm), 21/12 (3.2 mm)).</li><li><b>Possibili sviluppi e movimento delle configurazioni:</b> <b>Consolidamento di un promontorio anticiclonico:</b> geopotenziali in rialzo (+213 m ECMWF, +178 m GFS) e pressione in aumento (+27.7 hPa). Configurazione orientata alla tenuta barica sull'area centro-mediterranea con sbarramento alle correnti atlantiche; possibile variante con infiltrazioni più fresche lungo il bordo orientale.</li></ul></div><div style="margin:0;background:#f8fafc;padding:10px 12px;border-radius:8px;border-left:3px solid #0284c7;line-height:1.45;"><strong>🗣️ In parole povere, che tempo farà nei prossimi 7 giorni?</strong><br>Settimana con passaggi più dinamici o piovosi alternati a pause: cumulata stimata intorno a 26.5 mm per ECMWF e 24.0 mm per GFS. Su Scandiano (95 m) il focus resta su nebbie o inversioni in bassa/pedecollina, sole, ventilazione, precipitazioni nell'evoluzione tra inizio settimana e fine periodo.</div></div></div></details>
+<details id="a_boll" style="border-left:4px solid #1e3a8a;"><summary><span>☀️ BOLLETTINO MATTUTINO (168 ORE) <span class="muted">Agg. 20/12 11:14</span></span><span class="hint">Apri ▼</span></summary><div class="ab"><div class="ai-txt"><div style="margin:0 0 10px 0;"><strong>🔬 Analisi generale (ECMWF vs GFS • Orizzonte 168 ore):</strong><ul style="margin:6px 0 0 18px;padding:0;line-height:1.45;"><li><b>Impianto sinottico e geopotenziali:</b> pressione al suolo media tra 999 e 1027 hPa per ECMWF contro 999–1030 hPa per GFS; geopotenziale Z500 compreso tra 5420 e 5696 m (ECMWF) e 5424–5658 m (GFS). Zero termico tra 1370 m e 2800 m nelle 168 ore.</li><li><b>Segnale precipitativo (168h):</b> cumulata totale <b>26.5 mm</b> su ECMWF (20/12 (24.3 mm), 21/12 (2.0 mm)) contro <b>24.0 mm</b> su GFS (20/12 (19.9 mm), 21/12 (3.2 mm)).</li><li><b>Possibili sviluppi e movimento delle configurazioni:</b> <b>Consolidamento di un promontorio anticiclonico:</b> geopotenziali in rialzo (+213 m ECMWF, +178 m GFS) e pressione in aumento (+27.7 hPa). Configurazione orientata alla tenuta barica sull'area centro-mediterranea con sbarramento alle correnti atlantiche; possibile variante con infiltrazioni più fresche lungo il bordo orientale.</li></ul></div><div style="margin:0;background:#f8fafc;padding:10px 12px;border-radius:8px;border-left:3px solid #0284c7;line-height:1.45;"><strong>🗣️ In parole povere, che tempo farà nei prossimi 7 giorni?</strong><br>Settimana con passaggi più dinamici o piovosi alternati a pause: cumulata stimata intorno a 26.5 mm per ECMWF e 24.0 mm per GFS. Su Scandiano (95 m) il focus resta su nebbie o inversioni in bassa/pedecollina, sole, ventilazione, precipitazioni nell'evoluzione tra inizio settimana e fine periodo.</div></div></div></details>
+
+<details id="a_spag"><summary><span>🍝 Spaghetti 850 hPa (ECMWF EPS vs GEFS • Scandiano)</span><span class="hint">Apri ▼</span></summary><div class="ab">
+<div class="spag-ctrl">
+  <button class="sbtn act" onclick="setSpagMode('all',this)">Tutti</button>
+  <button class="sbtn" onclick="setSpagMode('means',this)">Solo Medie</button>
+  <button class="sbtn" onclick="setSpagMode('ecmwf',this)">Solo ECMWF</button>
+  <button class="sbtn" onclick="setSpagMode('gefs',this)">Solo GEFS</button>
+</div>
+<div class="spag-leg">
+  <span><span class="spag-dot" style="background:#1d4ed8"></span><b>ECMWF EPS</b> (media blu)</span>
+  <span><span class="spag-dot" style="background:#dc2626"></span><b>GEFS</b> (media rossa)</span>
+  <span style="color:#64748b">Quota ~1.500 m (linea scura = 0°C)</span>
+</div>
+<div class="spag-wrap"><canvas id="ch_spag"></canvas></div>
+</div></details>
 
 <details id="a1"><summary><span>📡 Radar Precipitazioni (Scandiano)</span><span class="hint">Apri ▼</span></summary><div class="ab">
 <div id="rbox"><div id="rmap"></div><div class="rctrl"><div style="display:flex;gap:6px"><button class="rbtn" id="rbtn">⏸ Pausa</button><button class="rbtn" id="rfs" style="background:#0284c7">⛶ Tutto schermo</button></div><span id="rtm" style="font-size:.78rem;font-weight:700">Caricamento radar...</span></div></div>
@@ -55,20 +72,78 @@ h2{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:sp
 <div class="wcg"><a class='wc-btn' href='https://www.meteoblue.com/it/tempo/webcams/scandiano_italia_3166989' target='_blank' rel='noopener'>📷 meteoblue • Webcam Scandiano ↗</a><a class='wc-btn' href='https://www.windy.com/it/-Webcam/Italia/Emilia-Romagna/Scandiano/webcams/1450284965?44.598,10.695,11' target='_blank' rel='noopener'>📷 Windy • Webcam & Mappa Scandiano ↗</a></div>
 </div></details>
 
-<details id="a2"><summary><span>📈 Grafico 48h (ECMWF)</span><span class="hint">Apri ▼</span></summary><div class="ab">
-<canvas id="ch" height="150"></canvas>
-</div></details>
-
-<details id="a_pag"><summary><span>🏆 Pagella Modelli & Dati Ieri</span><span class="hint">Apri ▼</span></summary><div class="ab">
-<div class="ieri"><b>Ieri (2026-12-19/12):</b> Min <b class="c1">6.1°</b> / Max <b class="c2">9.1°</b> • Pioggia: <b>0.0mm</b></div><div class='score-grid'><div class='pill'><strong>ECMWF</strong><span>82%</span><small>Max ±1.5° • Min ±2.1°</small></div><div class='pill'><strong>ICON</strong><span>95%</span><small>Max ±0.6° • Min ±0.4°</small></div><div class='pill'><strong>GFS</strong><span>76%</span><small>Max ±1.0° • Min ±3.9°</small></div></div>
-</div></details>
-
 </div>
 <script>
 const locAlt = 95;
-let rInit=false,rPlay=true;
+const haRealeArpae = false;
+const spagData = {"labels": ["20/12", "21/12", "22/12", "23/12", "24/12", "25/12", "26/12", "27/12", "28/12", "29/12", "30/12", "31/12", "01/01", "02/01"], "ecmwf_members": [[6.1, 1.0, 0.4, 0.6, 4.1, 3.4, 5.3, 0.8, -2.4, 0.3, 0.1, 0.4, 0.8, 0.9], [6.0, 1.8, 1.0, 0.8, 4.0, 10.2, 8.9, 6.3, -1.1, -1.1, 0.3, -1.8, -4.6, -2.7], [6.2, 1.0, 0.4, 0.6, -0.1, 0.9, 8.4, 6.8, 6.7, 4.0, 4.4, 4.2, -0.0, 1.9], [6.0, 1.4, 1.0, 0.5, 1.2, 0.6, 4.4, 7.0, 3.5, -0.2, -2.4, -3.5, -3.4, -0.4], [6.3, 1.5, 0.6, 0.9, 3.9, 6.3, 12.3, 12.6, 6.3, 2.5, 2.4, 1.5, 0.2, 2.0], [6.4, 2.6, 2.0, 1.2, 5.4, 5.9, 4.2, -0.7, -3.2, -2.5, -0.1, 2.1, 3.9, 1.7], [5.9, 0.6, 0.7, 0.4, -1.3, -0.6, 8.1, 4.8, -0.7, 0.4, 3.9, 4.1, 2.7, 3.6], [5.8, 0.7, 1.2, 0.5, 4.7, 4.0, 11.5, 4.5, 5.4, 3.9, 0.4, -0.7, 3.2, 4.5], [6.3, 1.3, 1.1, 0.6, 2.1, 10.1, 10.9, 2.6, -1.6, 0.5, 2.2, 3.7, 2.5, 1.0], [6.0, 0.7, -0.1, 0.1, -0.8, 4.4, 9.1, 8.5, 3.4, 1.0, 0.8, 3.2, 3.9, 1.9], [5.9, 0.9, -0.2, 0.3, 3.4, 9.6, 10.7, 3.2, 4.6, 5.5, 2.5, 3.7, 2.7, 3.5], [6.0, 0.8, -0.1, 0.4, 4.2, 9.0, 8.2, 5.2, 1.4, 2.1, 1.3, 1.2, 0.7, 0.8], [5.6, 1.1, 0.7, 0.1, 0.7, 7.6, 6.7, 6.8, 4.9, 2.5, 3.1, 1.3, 2.0, 0.8], [6.1, 1.3, 0.7, 0.2, 3.7, 6.6, -2.4, -0.4, 2.5, 2.1, 2.9, 4.2, 2.8, 3.6], [6.3, 1.2, 0.7, 1.5, -0.3, -0.1, 9.2, 10.4, 1.3, -0.0, 2.0, -0.1, -0.4, 7.3], [6.4, 1.6, 1.2, 1.5, 2.0, 2.1, 10.8, 1.5, 4.0, 5.9, 7.3, 4.7, 2.1, 0.7], [6.3, 1.4, 0.9, -0.1, -1.8, -0.0, 8.9, 0.5, 3.9, 4.4, 0.4, 1.3, 3.9, 1.8], [6.0, 1.2, 1.1, 1.3, 4.3, 9.0, 2.9, 0.0, -1.7, -1.7, -0.8, 3.1, 2.2, 1.3], [5.8, 1.6, 1.5, 0.8, 4.2, 8.2, 12.3, 3.4, -1.7, 0.4, 0.4, 1.4, 3.1, 2.9], [6.1, 1.4, 1.3, 1.2, 3.7, -0.3, 0.7, 4.9, 7.5, 5.7, 3.2, 1.8, 2.8, 4.0], [6.3, 1.6, 0.7, 1.1, 0.3, 0.7, 10.2, 3.1, 1.1, 3.3, 0.8, 1.8, 3.2, 1.4], [6.1, 1.5, 0.9, 1.2, 2.0, -0.8, 6.6, 4.6, -1.7, 0.2, 1.2, -0.4, 1.8, 1.2], [6.1, 1.0, 0.8, 1.3, 3.9, 2.3, 8.6, 5.5, 4.6, 2.5, 2.6, 2.5, 3.0, 2.3], [6.1, 0.3, 0.4, 1.1, 0.8, 0.0, 6.4, 8.0, 4.2, 2.7, 2.3, 2.3, 4.4, 2.4], [6.2, 1.6, 0.5, 0.5, 6.7, 8.5, 9.9, 5.7, 2.8, 2.0, 6.4, 10.7, 8.6, 9.1], [6.1, 0.7, 0.6, 0.5, 3.4, 10.2, 5.4, 1.7, -1.7, 1.2, -0.0, -1.2, 0.4, 3.4], [5.9, 1.7, 1.1, 0.8, 6.1, 4.8, 7.2, 1.4, 4.1, 2.6, 2.0, 2.9, 3.1, 2.3], [6.4, 1.5, 0.5, 0.4, 0.2, 4.3, 7.0, 4.6, 1.4, 5.6, 4.6, 3.4, 2.5, 1.2], [6.2, 1.5, 0.8, 0.9, 4.4, 5.0, -1.0, 0.3, 2.1, 2.1, 1.0, 0.5, 1.5, 1.4], [6.4, 1.2, 0.5, 0.4, 5.1, 4.7, 8.0, 3.4, 3.5, 3.3, 3.8, 4.0, 3.9, 2.8], [6.3, 1.5, 0.6, 0.2, 3.0, 7.2, -0.8, 3.3, -0.2, 3.4, 0.5, 1.2, -0.2, -3.4], [6.5, 1.4, -0.0, 0.4, 5.4, 2.7, 3.5, 2.1, 2.4, 0.3, -0.3, 1.3, 1.5, -0.5], [5.9, 1.4, 0.2, 1.1, 3.0, 9.8, 8.5, 1.5, 1.4, 3.2, 2.3, 0.5, 1.5, 6.7], [6.4, 1.3, 0.8, 1.0, 4.5, 8.0, 10.0, 5.2, 1.1, 2.2, 0.4, -0.4, 2.9, 2.5], [6.3, 1.0, 1.1, 0.6, 2.6, 3.5, 3.8, 0.6, 0.1, 1.9, 0.1, -0.8, -0.2, 1.0], [6.2, 1.2, 0.0, 0.1, 4.1, 8.6, 6.0, 1.5, -0.6, 0.7, 0.1, 0.1, 0.2, 3.2], [6.1, 1.7, 1.1, 0.6, 4.5, 2.5, 4.6, 3.5, 2.6, -1.6, -0.3, -0.5, -1.0, -0.2], [6.1, 1.7, 1.0, 1.1, 5.4, 6.6, 10.4, 0.8, 1.0, 0.7, -1.0, 2.2, 5.0, 5.7], [6.0, 1.6, 1.1, 1.3, 0.6, -0.9, 1.4, 0.9, 0.9, -0.4, -3.7, -2.3, -1.8, -0.2], [6.2, 1.6, 0.8, 0.7, 6.1, 7.8, 5.2, 3.8, 5.1, 2.2, 1.0, 4.3, 5.7, 6.1], [5.9, 1.6, 1.2, 1.3, 0.5, -0.9, -2.4, 0.1, 1.7, 1.6, 0.7, 4.3, 3.2, 5.3], [6.5, 1.1, 0.9, 1.0, -0.3, -0.6, 0.3, 1.4, -0.8, 0.3, 0.2, 1.8, -0.2, -0.5], [6.3, 1.1, 1.0, 1.1, 4.5, 4.0, -1.2, -2.2, -1.9, 1.2, 2.1, 1.4, 3.2, 2.7], [5.9, 0.9, 0.5, 0.4, 5.4, 7.7, 10.1, 6.8, 2.8, -0.1, 1.5, -0.6, 0.9, 1.2], [6.0, 0.9, 0.6, 1.2, 2.0, 0.2, 10.5, 3.4, -0.4, 1.9, -0.2, -1.5, -0.5, -2.3], [6.1, 1.1, 0.3, 0.4, 1.9, 0.2, 4.3, 3.2, 2.2, 1.5, 0.7, 0.7, -0.1, 4.4], [6.3, 1.6, 1.0, 1.2, 3.2, 0.1, -2.7, -2.8, -2.8, -5.6, -4.0, -3.3, -4.3, -3.6], [6.1, 1.6, 0.9, 1.9, 6.0, 3.8, 9.2, 5.2, 4.5, 3.7, 3.2, 2.8, 3.8, 3.1], [5.9, 1.8, 1.5, 0.7, 3.9, 5.0, 9.5, 5.1, -1.0, -1.2, -1.0, -1.4, 0.5, 3.5], [6.0, 1.6, 1.3, 0.6, 3.7, 5.1, 4.2, 0.9, 3.2, 1.0, 2.4, 2.6, 0.2, -2.5], [5.8, 1.3, 0.6, 0.6, 4.6, 3.6, 9.7, 0.6, 3.0, 5.1, 2.4, 3.1, 2.4, 2.2]], "ecmwf_mean": [6.1, 1.3, 0.8, 0.8, 3.0, 4.3, 6.3, 3.4, 1.7, 1.6, 1.3, 1.5, 1.7, 2.0], "gefs_members": [], "gefs_mean": [null, null, null, null, null, null, null, null, null, null, null, null, null, null]};
+let rInit=false,rPlay=true,spagChart=null;
+
 document.getElementById('a_boll').addEventListener('toggle',e=>{
   e.target.querySelector('.hint').textContent=e.target.open?'Chiudi ▲':'Apri ▼';
+});
+
+window.setSpagMode=(mode,btn)=>{
+  document.querySelectorAll('.sbtn').forEach(b=>b.classList.remove('act'));
+  if(btn)btn.classList.add('act');
+  if(!spagChart)return;
+  spagChart.data.datasets.forEach(ds=>{
+    if(mode==='all') ds.hidden=false;
+    else if(mode==='means') ds.hidden=!ds.grp.endsWith('_mean');
+    else if(mode==='ecmwf') ds.hidden=!ds.grp.startsWith('ecmwf');
+    else if(mode==='gefs') ds.hidden=!ds.grp.startsWith('gefs');
+  });
+  spagChart.update();
+};
+
+document.getElementById('a_spag').addEventListener('toggle',e=>{
+  e.target.querySelector('.hint').textContent=e.target.open?'Chiudi ▲':'Apri ▼';
+  if(e.target.open && !spagChart){
+    const ds=[];
+    (spagData.ecmwf_members||[]).forEach(m=>{
+      ds.push({label:'ECMWF',grp:'ecmwf_m',data:m,borderColor:'rgba(37,99,235,0.18)',borderWidth:1,pointRadius:0,tension:.25,fill:false});
+    });
+    (spagData.gefs_members||[]).forEach(m=>{
+      ds.push({label:'GEFS',grp:'gefs_m',data:m,borderColor:'rgba(234,88,12,0.18)',borderWidth:1,pointRadius:0,tension:.25,fill:false});
+    });
+    if((spagData.ecmwf_mean||[]).length){
+      ds.push({label:'Media ECMWF EPS',grp:'ecmwf_mean',data:spagData.ecmwf_mean,borderColor:'#1d4ed8',backgroundColor:'#1d4ed8',borderWidth:3,pointRadius:3,tension:.25,fill:false});
+    }
+    if((spagData.gefs_mean||[]).length){
+      ds.push({label:'Media GEFS',grp:'gefs_mean',data:spagData.gefs_mean,borderColor:'#dc2626',backgroundColor:'#dc2626',borderWidth:3,pointRadius:3,tension:.25,fill:false});
+    }
+    spagChart=new Chart(document.getElementById('ch_spag'),{
+      type:'line',
+      data:{labels:spagData.labels||[],datasets:ds},
+      options:{
+        responsive:true,
+        maintainAspectRatio:false,
+        plugins:{
+          legend:{display:false},
+          tooltip:{
+            backgroundColor:'rgba(15,23,42,0.92)',
+            padding:10,
+            filter:item=>item.dataset.grp && item.dataset.grp.endsWith('_mean'),
+            callbacks:{
+              label:ctx=>ctx.dataset.label+': '+ctx.parsed.y+'°C'
+            }
+          }
+        },
+        interaction:{mode:'index',intersect:false},
+        scales:{
+          x:{ticks:{font:{size:11},maxRotation:45}},
+          y:{
+            title:{display:true,text:'Temp 850 hPa (°C)',font:{size:11,weight:'bold'}},
+            ticks:{callback:v=>v+'°'},
+            grid:{
+              color:ctx=>ctx.tick.value===0?'rgba(15,23,42,0.75)':'rgba(0,0,0,0.06)',
+              lineWidth:ctx=>ctx.tick.value===0?2:1
+            }
+          }
+        }
+      }
+    });
+  }
 });
 
 document.getElementById('a1').addEventListener('toggle',e=>{
@@ -90,7 +165,7 @@ document.getElementById('a1').addEventListener('toggle',e=>{
   document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&rbox.classList.contains('fs'))toggleFs(false)});
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:16}).addTo(m);
   L.circleMarker([44.598,10.695],{radius:6,color:'#1e3a8a',fillColor:'#3b82f6',fillOpacity:.9}).addTo(m);
-  fetch('[https://api.rainviewer.com/public/weather-maps.json').then(r=](https://api.rainviewer.com/public/weather-maps.json').then(r=)>r.json()).then(d=>{
+  fetch('https://api.rainviewer.com/public/weather-maps.json').then(r=>r.json()).then(d=>{
     const fr=d.radar.past.slice(-10),ls=fr.map(f=>L.tileLayer(d.host+f.path+'/256/{z}/{x}/{y}/2/1_1.png',{opacity:.65,maxNativeZoom:7,maxZoom:16}));
     let k=0;const show=i=>{ls.forEach((l,j)=>j===i?l.addTo(m):m.removeLayer(l));const t=new Date(fr[i].time*1000);document.getElementById('rtm').textContent='Ore '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')};
     show(0);setInterval(()=>{if(rPlay){k=(k+1)%ls.length;show(k)}},700);
@@ -102,41 +177,10 @@ document.getElementById('a_wc').addEventListener('toggle',e=>{
   e.target.querySelector('.hint').textContent=e.target.open?'Chiudi ▲':'Apri ▼';
 });
 
-let cInit=false;
-document.getElementById('a2').addEventListener('toggle',e=>{
-  e.target.querySelector('.hint').textContent=e.target.open?'Chiudi ▲':'Apri ▼';
-  if(e.target.open&&!cInit){
-    cInit=true;
-    new Chart(document.getElementById('ch'),{
-      type:'line',
-      data:{
-        labels:["00:00", "01:00", "02:00", "03:00", "04:00", "05:00", "06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00", "22:00", "23:00", "00:00", "01:00", "02:00", "03:00", "04:00", "05:00", "06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00", "22:00", "23:00"],
-        datasets:[
-          {label:'ECMWF °C',data:[7.8, 8.0, 8.2, 8.5, 8.9, 9.7, 10.7, 11.4, 11.8, 11.9, 11.9, 11.7, 11.4, 11.3, 11.7, 12.4, 12.6, 11.8, 10.5, 9.5, 9.2, 9.3, 9.2, 8.7, 7.9, 7.4, 7.2, 7.2, 7.1, 6.8, 6.5, 6.5, 7.1, 8.1, 8.7, 8.9, 8.7, 8.5, 8.4, 8.2, 7.9, 7.6, 7.2, 6.9, 6.6, 6.5, 6.4, 6.6],borderColor:'#2563eb',backgroundColor:'#2563eb',tension:.3,pointRadius:1.5,yAxisID:'y'},
-          {type:'bar',label:'Pioggia mm',data:[0.4, 0.4, 0.3, 0.3, 0.3, 0.4, 0.4, 0.4, 2.3, 2.3, 2.3, 3.7, 3.7, 3.7, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0, 0, 0, 0.2, 0.2, 0.2, 0.1, 0.1, 0.1, 0, 0, 0, 0.2, 0.2, 0.2, 0.1, 0.1, 0.1, 0, 0, 0, 0.1],backgroundColor:'rgba(14,165,233,0.38)',borderColor:'#0284c7',borderWidth:1,yAxisID:'y1'}
-        ]
-      },
-      options:{
-        responsive:true,
-        interaction:{mode:'index',intersect:false},
-        scales:{
-          y:{type:'linear',position:'left',title:{display:true,text:'Temp °C'}},
-          y1:{type:'linear',position:'right',min:0,suggestedMax:5,grid:{drawOnChartArea:false},title:{display:true,text:'mm'}}
-        }
-      }
-    });
-  }
-});
-
-document.getElementById('a_pag').addEventListener('toggle',e=>{
-  e.target.querySelector('.hint').textContent=e.target.open?'Chiudi ▲':'Apri ▼';
-});
-
 const mi=c=>c===0?['☀️','Sereno']:[1,2].includes(c)?['⛅','Poco nuv.']:c===3?['☁️','Nuvoloso']:[45,48].includes(c)?['🌫️','Nebbia']:[51,53,55,56,57].includes(c)?['🌦️','Pioviggine']:[61,63,65,66,67,80,81,82].includes(c)?['🌧️','Pioggia']:[71,73,75,77,85,86].includes(c)?['❄️','Neve']:[95,96,99].includes(c)?['⛈️','Temporale']:['🌤️','Variabile'];
 const windDir=deg=>{if(deg===null||deg===undefined)return '';const dirs=['N','NE','E','SE','S','SO','O','NO'];return dirs[Math.round(deg/45)%8];};
 
 function caricaLive(){
-  document.getElementById('ol').textContent='agg...';
   const ts=Date.now();
   const uNow="https://api.open-meteo.com/v1/forecast?latitude=44.598&longitude=10.695&elevation=95&current=temperature_2m,relative_humidity_2m,weather_code&models=best_match&timezone=Europe%2FRome&_="+ts;
   const uEc="https://api.open-meteo.com/v1/forecast?latitude=44.598&longitude=10.695&elevation=95&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m&models=ecmwf_ifs025&forecast_days=2&timezone=Europe%2FRome&_="+ts;
@@ -147,15 +191,17 @@ function caricaLive(){
     fetch(uZt).then(r=>r.ok?r.json():null).catch(()=>null)
   ]).then(([dNow, d, dZt])=>{
     const c=dNow&&dNow.current?dNow.current:null;
-    if(!c){document.getElementById('ol').textContent='err live';return;}
+    if(!c){return;}
     const info=mi(c.weather_code);
-    const tpEl=document.getElementById('tp');
-    tpEl.textContent=Math.round(c.temperature_2m*10)/10+'°';
-    tpEl.dataset.val=c.temperature_2m;
     document.getElementById('ic').textContent=info[0];
     document.getElementById('ds').textContent=info[1];
-    document.getElementById('ur').textContent=c.relative_humidity_2m;
-    document.getElementById('ol').textContent='ore '+c.time.split('T')[1];
+    if(!haRealeArpae){
+      const tpEl=document.getElementById('tp');
+      tpEl.textContent=Math.round(c.temperature_2m*10)/10+'°';
+      tpEl.dataset.val=c.temperature_2m;
+      document.getElementById('ur').textContent=c.relative_humidity_2m;
+      document.getElementById('ol').textContent='ore '+c.time.split('T')[1];
+    }
     const h=d.hourly||{time:[]};
     let s=(h.time||[]).findIndex(t=>t.startsWith(c.time.slice(0,13)));if(s<0)s=0;
     const wet=[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99];let out='';
@@ -177,22 +223,30 @@ function caricaLive(){
     }
     document.getElementById('ho').innerHTML=out;
     
-        fetch("https://api.open-meteo.com/v1/forecast?latitude=44.3186056&longitude=10.7476027&elevation=820&current=temperature_2m&models=best_match&timezone=Europe%2FRome")
-        .then(r=>r.json()).then(d2=>{
-            const t1=parseFloat(document.getElementById('tp').dataset.val);
-            const t2=d2 && d2.current ? d2.current.temperature_2m : NaN;
-            const altroNome="Ca' Masera";
+        const t1=parseFloat(document.getElementById('tp').dataset.val);
+        const altroNome="Ca' Masera";
+        const t2Reale=null;
+        const aggiornaCmp = (t2, srcLabel) => {
             if(!isNaN(t1) && typeof t2==='number' && !isNaN(t2)){
                 const diff=Math.round((t2-t1)*10)/10;
                 const segno=diff>0?'+':'';
                 const inv=(locAlt < 820 && diff > 0) ? ' • ⚠️ <b>Inversione termica in atto!</b>' : (locAlt > 820 && diff < 0) ? ' • ⚠️ <b>Inversione termica in atto!</b>' : '';
-                document.getElementById('cmp-box').innerHTML=`⚖️ <b>${altroNome}</b> (${Math.round(t2*10)/10}°): scarto <b>${segno}${diff}°</b>${inv}`;
+                document.getElementById('cmp-box').innerHTML=`⚖️ <b>${altroNome}</b> (${Math.round(t2*10)/10}° ${srcLabel}): scarto <b>${segno}${diff}°</b>${inv}`;
             } else {
                 document.getElementById('cmp-box').style.display='none';
             }
-        }).catch(()=>{document.getElementById('cmp-box').style.display='none'});
+        };
+        if (t2Reale !== null) {
+            aggiornaCmp(t2Reale, 'ARPAE');
+        } else {
+            fetch("https://api.open-meteo.com/v1/forecast?latitude=44.3186056&longitude=10.7476027&elevation=820&current=temperature_2m&models=best_match&timezone=Europe%2FRome")
+            .then(r=>r.json()).then(d2=>{
+                const t2=d2 && d2.current ? d2.current.temperature_2m : NaN;
+                aggiornaCmp(t2, '');
+            }).catch(()=>{document.getElementById('cmp-box').style.display='none'});
+        }
         
-  }).catch(()=>{document.getElementById('ol').textContent='err live';});
+  }).catch(()=>{});
 }
 caricaLive();
 </script></body></html>
