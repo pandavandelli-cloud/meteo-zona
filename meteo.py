@@ -89,8 +89,8 @@ def get_with_retry(url, params, retries=5):
             time.sleep(3 * (i + 1))
 
 
-def scarica_modelli(lat, lon):
-    print(f"Scarico modelli 7 giorni ({lat},{lon})...", flush=True)
+def scarica_modelli(lat, lon, alt):
+    print(f"Scarico modelli 7 giorni ({lat},{lon}, {alt}m)...", flush=True)
     richieste = [
         (
             "ecmwf_ifs025",
@@ -114,6 +114,7 @@ def scarica_modelli(lat, lon):
         params = {
             "latitude": lat,
             "longitude": lon,
+            "elevation": alt,
             "daily": daily_vars,
             "models": mod,
             "timezone": "Europe/Rome",
@@ -495,6 +496,7 @@ def crea_pagina(loc, altri_dati):
         {
             "latitude": lat,
             "longitude": lon,
+            "elevation": loc["alt"],
             "daily": ["temperature_2m_max", "temperature_2m_min", "precipitation_sum"],
             "past_days": 2,
             "forecast_days": 1,
@@ -569,7 +571,7 @@ def crea_pagina(loc, altri_dati):
         altro_nome_js = json.dumps(altra_loc["nome"])
         confronto_html = f"<div class='cmp-bar' id='cmp-box'>\u2696\ufe0f Confronto live con <b>{altra_loc['nome']}</b>: calcolo in corso...</div>"
         confronto_js = f"""
-        fetch("{BASE_API}?latitude={altra_loc['lat']}&longitude={altra_loc['lon']}&current=temperature_2m&timezone=Europe%2FRome")
+        fetch("{BASE_API}?latitude={altra_loc['lat']}&longitude={altra_loc['lon']}&elevation={altra_loc['alt']}&current=temperature_2m&models=best_match&timezone=Europe%2FRome")
         .then(r=>r.json()).then(d2=>{{
             const t1=parseFloat(document.getElementById('tp').dataset.val);
             const t2=d2 && d2.current ? d2.current.temperature_2m : NaN;
@@ -589,7 +591,7 @@ def crea_pagina(loc, altri_dati):
         f"<a href='{x['file']}' class='nt {'act' if x['id']==loc['id'] else ''}'>{x['icona']} {x['nome']}</a>"
         for x in LOCALITA
     ) + "</div>"
-    svg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231e3a8a'/%3E%3Ccircle cx='70' cy='72' r='30' fill='%23facc15'/%3E%3Cpath d='M125 125H62c-15 0-27-11-27-26 0-13 10-24 23-26 5-16 20-27 37-27 21 0 38 17 38 38 0 2 0 4-1 6 11 3 19 13 19 25 0 14-12 26-26 26z' fill='%23fff'/%3E%3C/svg%3E"
+    svg = "data:image/svg+xml,%3Csvg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231e3a8a'/%3E%3Ccircle cx='70' cy='72' r='30' fill='%23facc15'/%3E%3Cpath d='M125 125H62c-15 0-27-11-27-26 0-13 10-24 23-26 5-16 20-27 37-27 21 0 38 17 38 38 0 2 0 4-1 6 11 3 19 13 19 25 0 14-12 26-26 26z' fill='%23fff'/%3E%3C/svg%3E"
 
     rtmin_txt = f"{rtmin}\u00b0" if rtmin is not None else "N/D"
     rtmax_txt = f"{rtmax}\u00b0" if rtmax is not None else "N/D"
@@ -599,8 +601,8 @@ def crea_pagina(loc, altri_dati):
 <html lang="it"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#1e3a8a">
 <link rel="apple-touch-icon" href="{svg}"><title>Meteo {loc['nome']}</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="stylesheet" href="[https://unpkg.com/leaflet@1.9.4/dist/leaflet.css](https://unpkg.com/leaflet@1.9.4/dist/leaflet.css)"/>
+<script src="[https://unpkg.com/leaflet@1.9.4/dist/leaflet.js](https://unpkg.com/leaflet@1.9.4/dist/leaflet.js)"></script><script src="[https://cdn.jsdelivr.net/npm/chart.js](https://cdn.jsdelivr.net/npm/chart.js)"></script>
 <style>
 *{{box-sizing:border-box}}body{{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#eef2f6;color:#1e293b;margin:0;padding:10px}}
 .c{{max-width:820px;margin:0 auto}}.nav{{display:flex;gap:8px;margin-bottom:10px;background:#dde4ee;padding:4px;border-radius:12px}}
@@ -657,7 +659,7 @@ h2{{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:s
 </div></details>
 
 <details id="a_pag"><summary><span>\U0001f3c6 Pagella Modelli & Dati Ieri</span><span class="hint">Apri \u25bc</span></summary><div class="ab">
-<div class="ieri"><b>Ieri ({ieri[8:10]}/{ieri[5:7]}):</b> Min <b class="c1">{rtmin_txt}</b> / Max <b class="c2">{rtmax_txt}</b> \u2022 Pioggia: <b>{rrain_txt}</b></div>{pagella}
+<div class="ieri"><b>Ieri ({ieri}/{ieri[5:7]}):</b> Min <b class="c1">{rtmin_txt}</b> / Max <b class="c2">{rtmax_txt}</b> \u2022 Pioggia: <b>{rrain_txt}</b></div>{pagella}
 </div></details>
 
 </div>
@@ -687,7 +689,7 @@ document.getElementById('a1').addEventListener('toggle',e=>{{
   document.addEventListener('keydown',ev=>{{if(ev.key==='Escape'&&rbox.classList.contains('fs'))toggleFs(false)}});
   L.tileLayer('https://{{s}}.tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png',{{maxZoom:16}}).addTo(m);
   L.circleMarker([{lat},{lon}],{{radius:6,color:'#1e3a8a',fillColor:'#3b82f6',fillOpacity:.9}}).addTo(m);
-  fetch('https://api.rainviewer.com/public/weather-maps.json').then(r=>r.json()).then(d=>{{
+  fetch('[https://api.rainviewer.com/public/weather-maps.json').then(r=](https://api.rainviewer.com/public/weather-maps.json').then(r=)>r.json()).then(d=>{{
     const fr=d.radar.past.slice(-10),ls=fr.map(f=>L.tileLayer(d.host+f.path+'/256/{{z}}/{{x}}/{{y}}/2/1_1.png',{{opacity:.65,maxNativeZoom:7,maxZoom:16}}));
     let k=0;const show=i=>{{ls.forEach((l,j)=>j===i?l.addTo(m):m.removeLayer(l));const t=new Date(fr[i].time*1000);document.getElementById('rtm').textContent='Ore '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')}};
     show(0);setInterval(()=>{{if(rPlay){{k=(k+1)%ls.length;show(k)}}}},700);
@@ -735,13 +737,15 @@ const windDir=deg=>{{if(deg===null||deg===undefined)return '';const dirs=['N','N
 function caricaLive(){{
   document.getElementById('ol').textContent='agg...';
   const ts=Date.now();
-  const uEc="{BASE_API}?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,weather_code&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m&models=ecmwf_ifs025&forecast_days=2&timezone=Europe%2FRome&_="+ts;
+  const uNow="{BASE_API}?latitude={lat}&longitude={lon}&elevation={loc['alt']}&current=temperature_2m,relative_humidity_2m,weather_code&models=best_match&timezone=Europe%2FRome&_="+ts;
+  const uEc="{BASE_API}?latitude={lat}&longitude={lon}&elevation={loc['alt']}&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m&models=ecmwf_ifs025&forecast_days=2&timezone=Europe%2FRome&_="+ts;
   const uZt="{BASE_API}?latitude={lat}&longitude={lon}&hourly=freezing_level_height&models=gfs_seamless&forecast_days=2&timezone=Europe%2FRome&_="+ts;
   Promise.all([
+    fetch(uNow).then(r=>{{if(!r.ok)throw new Error(r.status);return r.json();}}),
     fetch(uEc).then(r=>{{if(!r.ok)throw new Error(r.status);return r.json();}}),
     fetch(uZt).then(r=>r.ok?r.json():null).catch(()=>null)
-  ]).then(([d, dZt])=>{{
-    const c=d&&d.current?d.current:null;
+  ]).then(([dNow, d, dZt])=>{{
+    const c=dNow&&dNow.current?dNow.current:null;
     if(!c){{document.getElementById('ol').textContent='err live';return;}}
     const info=mi(c.weather_code);
     const tpEl=document.getElementById('tp');
@@ -793,7 +797,7 @@ if __name__ == "__main__":
     dati_modelli = {}
     for loc in LOCALITA:
         try:
-            dati_modelli[loc["id"]] = scarica_modelli(loc["lat"], loc["lon"])
+            dati_modelli[loc["id"]] = scarica_modelli(loc["lat"], loc["lon"], loc["alt"])
             cache_modelli[loc["id"]] = dati_modelli[loc["id"]]
         except Exception as err:
             print(f"ATTENZIONE: uso cache per {loc['nome']} ({err})", flush=True)
