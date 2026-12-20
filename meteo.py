@@ -14,8 +14,9 @@ TZ = ZoneInfo("Europe/Rome")
 STORICO_FILE = "storico_meteo.csv"
 BOLLETTINO_FILE = "bollettini_bigiornalieri.json"
 CACHE_MODELLI_FILE = "modelli_cache.json"
+REALI_FILE = "reali_live.json"
 BASE_API = "https://api.open-meteo.com/v1/forecast"
-HEADERS = {"User-Agent": "MeteoMultiZonaApp/4.3"}
+HEADERS = {"User-Agent": "MeteoMultiZonaApp/4.4"}
 
 LOCALITA = [
     {
@@ -26,6 +27,7 @@ LOCALITA = [
         "lon": 10.695,
         "alt": 95,
         "file": "index.html",
+        "arpae_stazioni": ["Ca' de' Caroli", "Scandiano"],
         "ai_loc": "Scandiano (Emilia-Romagna, pedecollina, 95 m)",
         "ai_focus": "nebbie o inversioni in bassa/pedecollina, sole, ventilazione, precipitazioni",
         "wc_list": [
@@ -41,6 +43,7 @@ LOCALITA = [
         "lon": 10.7476027,
         "alt": 820,
         "file": "ca-masera.html",
+        "arpae_stazioni": ["Sassostorno", "Lama Mocogno", "Pavullo"],
         "ai_loc": "Ca' Masera - Via Ponte Ercole 12 (Appennino Modenese, 820 m)",
         "ai_focus": "esposizione appenninica, inversioni in valle, ventilazione, precipitazioni o quota neve",
         "wc_list": [
@@ -70,7 +73,7 @@ def _nuova_sessione():
 HTTP_SESSION = _nuova_sessione()
 
 
-def get_with_retry(url, params, retries=5):
+def get_with_retry(url, params=None, retries=5):
     global HTTP_SESSION
     for i in range(retries):
         try:
@@ -87,6 +90,53 @@ def get_with_retry(url, params, retries=5):
             if i == retries - 1:
                 raise
             time.sleep(3 * (i + 1))
+
+
+def scarica_reali_arpae():
+    """Legge le temperature reali dalle stazioni ufficiali ARPAE Emilia-Romagna (con cache di sicurezza)."""
+    cache_reali = {}
+    if os.path.exists(REALI_FILE):
+        try:
+            with open(REALI_FILE, "r", encoding="utf-8") as f:
+                cache_reali = json.load(f)
+        except Exception:
+            cache_reali = {}
+
+    url_arpae = "https://simc.arpae.it/dext3r/api/v1/stations/latest"
+    try:
+        print("Scarico temperature reali da ARPAE...", flush=True)
+        dati = get_with_retry(url_arpae, retries=2)
+        if isinstance(dati, list):
+            for loc in LOCALITA:
+                trovata = None
+                for nome_cercato in loc.get("arpae_stazioni", []):
+                    for st in dati:
+                        nome_st = str(st.get("name", "") or st.get("nome", ""))
+                        if nome_cercato.lower() in nome_st.lower():
+                            t_val = st.get("temperature") or st.get("t") or st.get("temp")
+                            if t_val is not None:
+                                trovata = {
+                                    "temp": round(float(t_val), 1),
+                                    "ur": st.get("humidity") or st.get("ur"),
+                                    "stazione": nome_st,
+                                    "ora": str(st.get("time") or st.get("date") or datetime.now(TZ).strftime("%H:%M"))[-5:],
+                                }
+                                break
+                    if trovata:
+                        break
+                if trovata:
+                    cache_reali[loc["id"]] = trovata
+                    print(f"Reale ARPAE {loc['nome']} ({trovata['stazione']}): {trovata['temp']}°", flush=True)
+    except Exception as e:
+        print(f"ARPAE non raggiungibile al momento ({e}): uso ultimo dato reale in cache se presente.", flush=True)
+
+    try:
+        with open(REALI_FILE, "w", encoding="utf-8") as f:
+            json.dump(cache_reali, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+    return cache_reali
 
 
 def scarica_modelli(lat, lon, alt):
@@ -478,7 +528,7 @@ def storico_modelli(loc_id, oggi, ieri, d, reale_tmax, reale_tmin, reale_rain):
     )
 
 
-def crea_pagina(loc, altri_dati):
+def crea_pagina(loc, altri_dati, reali_arpae):
     print(f"=== {loc['nome']} ===", flush=True)
     now_it = datetime.now(TZ)
     ora_agg = now_it.strftime("%d/%m %H:%M")
@@ -490,6 +540,14 @@ def crea_pagina(loc, altri_dati):
     d, h = res["daily"], res["hourly"]
     ai_html = testo_ai(loc, d, h, ora_agg, now_it)
     allerte_html = calcola_allerte(loc, d, h)
+
+    # Dati reali ARPAE (se disponibili)
+    reale_loc = reali_arpae.get(loc["id"])
+    temp_reale_iniziale = f"{reale_loc['temp']}\u00b0" if reale_loc else "--\u00b0"
+    temp_reale_val = reale_loc["temp"] if reale_loc else ""
+    ur_reale_iniziale = f"{round(reale_loc['ur'])}" if (reale_loc and reale_loc.get("ur") is not None) else "--"
+    fonte_reale_txt = f"ARPAE ({reale_loc['stazione']}) ore {reale_loc['ora']}" if reale_loc else f"ECMWF {ora_agg}"
+    ha_reale_js = "true" if reale_loc else "false"
 
     rp = get_with_retry(
         BASE_API,
@@ -569,22 +627,32 @@ def crea_pagina(loc, altri_dati):
     confronto_html = ""
     if altra_loc:
         altro_nome_js = json.dumps(altra_loc["nome"])
+        altro_reale = reali_arpae.get(altra_loc["id"])
+        altro_temp_js = json.dumps(altro_reale["temp"] if altro_reale else None)
         confronto_html = f"<div class='cmp-bar' id='cmp-box'>\u2696\ufe0f Confronto live con <b>{altra_loc['nome']}</b>: calcolo in corso...</div>"
         confronto_js = f"""
-        fetch("{BASE_API}?latitude={altra_loc['lat']}&longitude={altra_loc['lon']}&elevation={altra_loc['alt']}&current=temperature_2m&models=best_match&timezone=Europe%2FRome")
-        .then(r=>r.json()).then(d2=>{{
-            const t1=parseFloat(document.getElementById('tp').dataset.val);
-            const t2=d2 && d2.current ? d2.current.temperature_2m : NaN;
-            const altroNome={altro_nome_js};
+        const t1=parseFloat(document.getElementById('tp').dataset.val);
+        const altroNome={altro_nome_js};
+        const t2Reale={altro_temp_js};
+        const aggiornaCmp = (t2, srcLabel) => {{
             if(!isNaN(t1) && typeof t2==='number' && !isNaN(t2)){{
                 const diff=Math.round((t2-t1)*10)/10;
                 const segno=diff>0?'+':'';
                 const inv=(locAlt < {altra_loc['alt']} && diff > 0) ? ' \u2022 \u26a0\ufe0f <b>Inversione termica in atto!</b>' : (locAlt > {altra_loc['alt']} && diff < 0) ? ' \u2022 \u26a0\ufe0f <b>Inversione termica in atto!</b>' : '';
-                document.getElementById('cmp-box').innerHTML=`\u2696\ufe0f <b>${{altroNome}}</b> (${{Math.round(t2*10)/10}}\u00b0): scarto <b>${{segno}}${{diff}}\u00b0</b>${{inv}}`;
+                document.getElementById('cmp-box').innerHTML=`\u2696\ufe0f <b>${{altroNome}}</b> (${{Math.round(t2*10)/10}}\u00b0 ${{srcLabel}}): scarto <b>${{segno}}${{diff}}\u00b0</b>${{inv}}`;
             }} else {{
                 document.getElementById('cmp-box').style.display='none';
             }}
-        }}).catch(()=>{{document.getElementById('cmp-box').style.display='none'}});
+        }};
+        if (t2Reale !== null) {{
+            aggiornaCmp(t2Reale, 'ARPAE');
+        }} else {{
+            fetch("{BASE_API}?latitude={altra_loc['lat']}&longitude={altra_loc['lon']}&elevation={altra_loc['alt']}&current=temperature_2m&models=best_match&timezone=Europe%2FRome")
+            .then(r=>r.json()).then(d2=>{{
+                const t2=d2 && d2.current ? d2.current.temperature_2m : NaN;
+                aggiornaCmp(t2, '');
+            }}).catch(()=>{{document.getElementById('cmp-box').style.display='none'}});
+        }}
         """
 
     nav = "<div class='nav'>" + "".join(
@@ -636,183 +704,4 @@ h2{{margin:0 0 8px;font-size:.92rem;color:#334155;display:flex;justify-content:s
 .rp{{background:#f1f5f9;color:#64748b;padding:1px 5px;border-radius:4px;font-size:.66rem}}.rp.on{{background:#e0f2fe;color:#0369a1;font-weight:600}}
 .dm{{display:flex;gap:4px}}.mb{{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:4px 10px;text-align:center;font-size:.86rem;min-width:96px}}.mb span{{display:block;font-size:.58rem;font-weight:700;color:#64748b;line-height:1.1;margin-bottom:1px}}
 .c1{{color:#0284c7}}.c2{{color:#ea580c}}.ieri{{background:#f8fafc;padding:8px 10px;border-radius:8px;font-size:.84rem;margin-bottom:8px;border-left:3px solid #3b82f6}}
-.score-grid{{display:flex;gap:8px}}.pill{{flex:1;background:#eff6ff;border-radius:8px;padding:7px;text-align:center}}.pill strong{{display:block;font-size:.72rem;color:#1e40af}}.pill span{{display:block;font-size:1.1rem;font-weight:800;color:#1d4ed8}}.pill small{{font-size:.65rem;color:#475569;display:block}}
-</style></head><body><div class="c">{nav}
-<div class="hero"><div class="hl"><div class="nic" id="ic">\U0001f324\ufe0f</div><div class="ntm" id="tp">--\u00b0</div><div><div class="hloc">{loc['nome']} \u2022 <span id="ds" style="font-weight:400">Live</span></div><div class="hsub">ECMWF {ora_agg} \u2022 <span id="ol">agg...</span> <button class="rf-btn" onclick="caricaLive()">\u21bb</button></div></div></div>
-<div class="hr"><div>Min <b>{ec_tmin_oggi}\u00b0</b> / Max <b>{ec_tmax_oggi}\u00b0</b> \u2022 UR <b><span id="ur">--</span>%</b></div><div class="aff">{aff_t}</div></div></div>
-{confronto_html}
-{allerte_html}
-<div class="card"><h2>\u23f1\ufe0f PROSSIME 24 ORE (ECMWF) <span class="muted">\U0001f7e2 Asciutto \u2022 \U0001f534 Pioggia</span></h2><div class="hs" id="ho">Caricamento...</div></div>
-<div class="card"><h2>\U0001f4c5 PREVISIONE 7 GIORNI <span class="muted">ECMWF \u2022 Min/Max &amp; 0\u00b0C</span></h2><div class="hs">{giorni_html}</div></div>
-{ai_html}
-
-<details id="a1"><summary><span>\U0001f4e1 Radar Precipitazioni ({loc['nome']})</span><span class="hint">Apri \u25bc</span></summary><div class="ab">
-<div id="rbox"><div id="rmap"></div><div class="rctrl"><div style="display:flex;gap:6px"><button class="rbtn" id="rbtn">\u23f8 Pausa</button><button class="rbtn" id="rfs" style="background:#0284c7">\u26f6 Tutto schermo</button></div><span id="rtm" style="font-size:.78rem;font-weight:700">Caricamento radar...</span></div></div>
-</div></details>
-
-<details id="a_wc"><summary><span>\U0001f4f7 Webcam {loc['nome']}</span><span class="hint">Apri \u25bc</span></summary><div class="ab">
-<div class="wcg">{wc_html}</div>
-</div></details>
-
-<details id="a2"><summary><span>\U0001f4c8 Grafico 48h (ECMWF)</span><span class="hint">Apri \u25bc</span></summary><div class="ab">
-<canvas id="ch" height="150"></canvas>
-</div></details>
-
-<details id="a_pag"><summary><span>\U0001f3c6 Pagella Modelli & Dati Ieri</span><span class="hint">Apri \u25bc</span></summary><div class="ab">
-<div class="ieri"><b>Ieri ({ieri}/{ieri[5:7]}):</b> Min <b class="c1">{rtmin_txt}</b> / Max <b class="c2">{rtmax_txt}</b> \u2022 Pioggia: <b>{rrain_txt}</b></div>{pagella}
-</div></details>
-
-</div>
-<script>
-const locAlt = {loc['alt']};
-let rInit=false,rPlay=true;
-document.getElementById('a_boll').addEventListener('toggle',e=>{{
-  e.target.querySelector('.hint').textContent=e.target.open?'Chiudi \u25b2':'Apri \u25bc';
-}});
-
-document.getElementById('a1').addEventListener('toggle',e=>{{
-  e.target.querySelector('.hint').textContent=e.target.open?'Chiudi \u25b2':'Apri \u25bc';
-  if(!e.target.open)return;
-  if(rInit){{setTimeout(()=>{{if(window._rmap)window._rmap.invalidateSize();}},100);return;}}
-  rInit=true;
-  const m=L.map('rmap',{{maxZoom:16,minZoom:5}}).setView([{lat},{lon}],10);
-  window._rmap=m;
-  const rbox=document.getElementById('rbox'),rfs=document.getElementById('rfs');
-  const toggleFs=force=>{{
-    const isFs=typeof force==='boolean'?force:!rbox.classList.contains('fs');
-    rbox.classList.toggle('fs',isFs);
-    document.body.style.overflow=isFs?'hidden':'';
-    rfs.textContent=isFs?'\u2715 Chiudi':'\u26f6 Tutto schermo';
-    setTimeout(()=>m.invalidateSize(),120);
-  }};
-  rfs.onclick=()=>toggleFs();
-  document.addEventListener('keydown',ev=>{{if(ev.key==='Escape'&&rbox.classList.contains('fs'))toggleFs(false)}});
-  L.tileLayer('https://{{s}}.tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png',{{maxZoom:16}}).addTo(m);
-  L.circleMarker([{lat},{lon}],{{radius:6,color:'#1e3a8a',fillColor:'#3b82f6',fillOpacity:.9}}).addTo(m);
-  fetch('[https://api.rainviewer.com/public/weather-maps.json').then(r=](https://api.rainviewer.com/public/weather-maps.json').then(r=)>r.json()).then(d=>{{
-    const fr=d.radar.past.slice(-10),ls=fr.map(f=>L.tileLayer(d.host+f.path+'/256/{{z}}/{{x}}/{{y}}/2/1_1.png',{{opacity:.65,maxNativeZoom:7,maxZoom:16}}));
-    let k=0;const show=i=>{{ls.forEach((l,j)=>j===i?l.addTo(m):m.removeLayer(l));const t=new Date(fr[i].time*1000);document.getElementById('rtm').textContent='Ore '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')}};
-    show(0);setInterval(()=>{{if(rPlay){{k=(k+1)%ls.length;show(k)}}}},700);
-    document.getElementById('rbtn').onclick=()=>{{rPlay=!rPlay;document.getElementById('rbtn').textContent=rPlay?'\u23f8 Pausa':'\u25b6 Play'}};
-  }}).catch(()=>document.getElementById('rtm').textContent='Radar non disponibile');
-}});
-
-document.getElementById('a_wc').addEventListener('toggle',e=>{{
-  e.target.querySelector('.hint').textContent=e.target.open?'Chiudi \u25b2':'Apri \u25bc';
-}});
-
-let cInit=false;
-document.getElementById('a2').addEventListener('toggle',e=>{{
-  e.target.querySelector('.hint').textContent=e.target.open?'Chiudi \u25b2':'Apri \u25bc';
-  if(e.target.open&&!cInit){{
-    cInit=true;
-    new Chart(document.getElementById('ch'),{{
-      type:'line',
-      data:{{
-        labels:{json.dumps([t.split("T")[1] for t in h["time"][:48]])},
-        datasets:[
-          {{label:'ECMWF \u00b0C',data:{json.dumps(h["temperature_2m_ecmwf_ifs025"][:48])},borderColor:'#2563eb',backgroundColor:'#2563eb',tension:.3,pointRadius:1.5,yAxisID:'y'}},
-          {{type:'bar',label:'Pioggia mm',data:{json.dumps(prec_48)},backgroundColor:'rgba(14,165,233,0.38)',borderColor:'#0284c7',borderWidth:1,yAxisID:'y1'}}
-        ]
-      }},
-      options:{{
-        responsive:true,
-        interaction:{{mode:'index',intersect:false}},
-        scales:{{
-          y:{{type:'linear',position:'left',title:{{display:true,text:'Temp \u00b0C'}}}},
-          y1:{{type:'linear',position:'right',min:0,suggestedMax:5,grid:{{drawOnChartArea:false}},title:{{display:true,text:'mm'}}}}
-        }}
-      }}
-    }});
-  }}
-}});
-
-document.getElementById('a_pag').addEventListener('toggle',e=>{{
-  e.target.querySelector('.hint').textContent=e.target.open?'Chiudi \u25b2':'Apri \u25bc';
-}});
-
-const mi=c=>c===0?['\u2600\ufe0f','Sereno']:[1,2].includes(c)?['\u26c5','Poco nuv.']:c===3?['\u2601\ufe0f','Nuvoloso']:[45,48].includes(c)?['\U0001f32b\ufe0f','Nebbia']:[51,53,55,56,57].includes(c)?['\U0001f326\ufe0f','Pioviggine']:[61,63,65,66,67,80,81,82].includes(c)?['\U0001f327\ufe0f','Pioggia']:[71,73,75,77,85,86].includes(c)?['\u2744\ufe0f','Neve']:[95,96,99].includes(c)?['\u26c8\ufe0f','Temporale']:['\U0001f324\ufe0f','Variabile'];
-const windDir=deg=>{{if(deg===null||deg===undefined)return '';const dirs=['N','NE','E','SE','S','SO','O','NO'];return dirs[Math.round(deg/45)%8];}};
-
-function caricaLive(){{
-  document.getElementById('ol').textContent='agg...';
-  const ts=Date.now();
-  const uNow="{BASE_API}?latitude={lat}&longitude={lon}&elevation={loc['alt']}&current=temperature_2m,relative_humidity_2m,weather_code&models=best_match&timezone=Europe%2FRome&_="+ts;
-  const uEc="{BASE_API}?latitude={lat}&longitude={lon}&elevation={loc['alt']}&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m&models=ecmwf_ifs025&forecast_days=2&timezone=Europe%2FRome&_="+ts;
-  const uZt="{BASE_API}?latitude={lat}&longitude={lon}&hourly=freezing_level_height&models=gfs_seamless&forecast_days=2&timezone=Europe%2FRome&_="+ts;
-  Promise.all([
-    fetch(uNow).then(r=>{{if(!r.ok)throw new Error(r.status);return r.json();}}),
-    fetch(uEc).then(r=>{{if(!r.ok)throw new Error(r.status);return r.json();}}),
-    fetch(uZt).then(r=>r.ok?r.json():null).catch(()=>null)
-  ]).then(([dNow, d, dZt])=>{{
-    const c=dNow&&dNow.current?dNow.current:null;
-    if(!c){{document.getElementById('ol').textContent='err live';return;}}
-    const info=mi(c.weather_code);
-    const tpEl=document.getElementById('tp');
-    tpEl.textContent=Math.round(c.temperature_2m*10)/10+'\u00b0';
-    tpEl.dataset.val=c.temperature_2m;
-    document.getElementById('ic').textContent=info[0];
-    document.getElementById('ds').textContent=info[1];
-    document.getElementById('ur').textContent=c.relative_humidity_2m;
-    document.getElementById('ol').textContent='ore '+c.time.split('T')[1];
-    const h=d.hourly||{{time:[]}};
-    let s=(h.time||[]).findIndex(t=>t.startsWith(c.time.slice(0,13)));if(s<0)s=0;
-    const wet=[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99];let out='';
-    const temps=h.temperature_2m_ecmwf_ifs025||h.temperature_2m||[];
-    const precs=h.precipitation_ecmwf_ifs025||h.precipitation||[];
-    const codes=h.weather_code_ecmwf_ifs025||h.weather_code||[];
-    const winds=h.wind_speed_10m_ecmwf_ifs025||h.wind_speed_10m||[];
-    const wdirs=h.wind_direction_10m_ecmwf_ifs025||h.wind_direction_10m||[];
-    const zts=(dZt&&dZt.hourly&&(dZt.hourly.freezing_level_height_gfs_seamless||dZt.hourly.freezing_level_height))||[];
-    for(let i=s;i<Math.min(s+24,(h.time||[]).length);i++){{
-      const o=h.time[i].slice(11,16),g=(i>s&&o==='00:00')?h.time[i].slice(8,10)+'/'+h.time[i].slice(5,7):o;
-      const cd=codes[i],pr=precs[i]||0,wn=Math.round(winds[i]||0),wd=windDir(wdirs[i]);
-      const zt=(zts[i]!==null&&zts[i]!==undefined)?Math.round(zts[i]):null;
-      const isSnow=(zt!==null && zt<=locAlt+150 && pr>0);
-      const bg=(pr>0||wet.includes(cd))?'background:#fee2e2;border-color:#fca5a5':([0,1,2,3].includes(cd)&&wn<28?'background:#dcfce7;border-color:#86efac':'');
-      const rainTxt=pr>0?(isSnow?'\u2744\ufe0f':'\U0001f4a7')+pr+'mm':'';
-      const ztTxt=zt!==null?`0\u00b0:${{zt}}m`:'';
-      out+=`<div class="hc" style="${{bg}}"><div class="ht">${{g}}</div><div class="hi">${{mi(cd)[0]}}</div><div class="htp">${{Math.round(temps[i])}}\u00b0</div><div class="hrn">${{rainTxt}}</div><div class="hzt">${{ztTxt}}</div><div class="hwd"><span class="w-arr" style="transform:rotate(${{(wdirs[i]||0)+180}}deg)">\u2191</span> <b>${{wn}}</b> <small>${{wd}}</small></div></div>`;
-    }}
-    document.getElementById('ho').innerHTML=out;
-    {confronto_js}
-  }}).catch(()=>{{document.getElementById('ol').textContent='err live';}});
-}}
-caricaLive();
-</script></body></html>"""
-    with open(loc["file"], "w", encoding="utf-8") as f:
-        f.write(html)
-    print(f"OK {loc['file']}", flush=True)
-
-
-if __name__ == "__main__":
-    cache_modelli = {}
-    if os.path.exists(CACHE_MODELLI_FILE):
-        try:
-            with open(CACHE_MODELLI_FILE, "r", encoding="utf-8") as f:
-                cache_modelli = json.load(f)
-        except Exception:
-            cache_modelli = {}
-
-    dati_modelli = {}
-    for loc in LOCALITA:
-        try:
-            dati_modelli[loc["id"]] = scarica_modelli(loc["lat"], loc["lon"], loc["alt"])
-            cache_modelli[loc["id"]] = dati_modelli[loc["id"]]
-        except Exception as err:
-            print(f"ATTENZIONE: uso cache per {loc['nome']} ({err})", flush=True)
-            if loc["id"] in cache_modelli and isinstance(cache_modelli[loc["id"]], dict) and cache_modelli[loc["id"]].get("daily"):
-                dati_modelli[loc["id"]] = cache_modelli[loc["id"]]
-            else:
-                raise RuntimeError(
-                    f"Impossibile scaricare dati per {loc['nome']} e nessuna cache valida presente in {CACHE_MODELLI_FILE}"
-                ) from err
-
-    try:
-        with open(CACHE_MODELLI_FILE, "w", encoding="utf-8") as f:
-            json.dump(cache_modelli, f)
-    except Exception:
-        pass
-
-    for loc in LOCALITA:
-        crea_pagina(loc, dati_modelli)
+.score-grid{{display:flex;gap:8px}}.pill{{flex:1;background:#eff6ff;border-radius:8px;padding:7px;text-align:center}}.pill strong{{display:block;font-size:.72rem;color:#1e40af}}.pill span{{display:block;font-size
