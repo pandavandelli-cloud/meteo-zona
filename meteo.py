@@ -15,7 +15,7 @@ STORICO_FILE = "storico_meteo.csv"
 BOLLETTINO_FILE = "bollettini_bigiornalieri.json"
 CACHE_MODELLI_FILE = "modelli_cache.json"
 REALI_FILE = "reali_live.json"
-BASE_API = "https://api.open-meteo.com/v1/forecast"
+BASE_API = "[https://api.open-meteo.com/v1/forecast](https://api.open-meteo.com/v1/forecast)"
 HEADERS = {"User-Agent": "MeteoMultiZonaApp/4.4"}
 
 LOCALITA = [
@@ -31,8 +31,8 @@ LOCALITA = [
         "ai_loc": "Scandiano (Emilia-Romagna, pedecollina, 95 m)",
         "ai_focus": "nebbie o inversioni in bassa/pedecollina, sole, ventilazione, precipitazioni",
         "wc_list": [
-            ("meteoblue \u2022 Webcam Scandiano", "https://www.meteoblue.com/it/tempo/webcams/scandiano_italia_3166989"),
-            ("Windy \u2022 Webcam & Mappa Scandiano", "https://www.windy.com/it/-Webcam/Italia/Emilia-Romagna/Scandiano/webcams/1450284965?44.598,10.695,11"),
+            ("meteoblue \u2022 Webcam Scandiano", "[https://www.meteoblue.com/it/tempo/webcams/scandiano_italia_3166989](https://www.meteoblue.com/it/tempo/webcams/scandiano_italia_3166989)"),
+            ("Windy \u2022 Webcam & Mappa Scandiano", "[https://www.windy.com/it/-Webcam/Italia/Emilia-Romagna/Scandiano/webcams/1450284965?44.598,10.695,11](https://www.windy.com/it/-Webcam/Italia/Emilia-Romagna/Scandiano/webcams/1450284965?44.598,10.695,11)"),
         ],
     },
     {
@@ -47,8 +47,8 @@ LOCALITA = [
         "ai_loc": "Ca' Masera - Via Ponte Ercole 12 (Appennino Modenese, 820 m)",
         "ai_focus": "esposizione appenninica, inversioni in valle, ventilazione, precipitazioni o quota neve",
         "wc_list": [
-            ("meteoblue \u2022 Webcam Ca' Masera / Ponte Ercole", "https://www.meteoblue.com/it/tempo/webcams/lama-mocogno_italia_3175208"),
-            ("Appennino Modenese \u2022 Webcam Live", "https://www.appenninomodenese.net/webcam/"),
+            ("meteoblue \u2022 Webcam Ca' Masera / Ponte Ercole", "[https://www.meteoblue.com/it/tempo/webcams/lama-mocogno_italia_3175208](https://www.meteoblue.com/it/tempo/webcams/lama-mocogno_italia_3175208)"),
+            ("Appennino Modenese \u2022 Webcam Live", "[https://www.appenninomodenese.net/webcam/](https://www.appenninomodenese.net/webcam/)"),
         ],
     },
 ]
@@ -102,7 +102,7 @@ def scarica_reali_arpae():
         except Exception:
             cache_reali = {}
 
-    url_arpae = "https://simc.arpae.it/dext3r/api/v1/stations/latest"
+    url_arpae = "[https://simc.arpae.it/dext3r/api/v1/stations/latest](https://simc.arpae.it/dext3r/api/v1/stations/latest)"
     try:
         print("Scarico temperature reali da ARPAE...", flush=True)
         dati = get_with_retry(url_arpae, retries=2)
@@ -398,8 +398,4 @@ def testo_ai(loc, d, h, ora_agg, now_it=None):
                 f"GFS pioggia {d['precipitation_sum_gfs_seamless'][i]}mm{extra}"
             )
         prompt = (
-            f"Sei un meteorologo sinottico. Redigi il {titolo_bollettino} per {loc['ai_loc']} "
-            f"con un'analisi generale e sinottica sull'intera sequenza a 168 ore (7 giorni) tra ECMWF e GFS, "
-            f"senza fare elenchi o confronti dettagliati di singole temperature minime/massime, ma concentrandoti su "
-            f"pressione, geopotenziali Z500, zero termico, precipitazioni e movimento delle configurazioni bariche:\n" + "\n".join(righe) +
-            '\nRispondi SOLO con HTML pulito (niente markdown ```) usando ESATTAMENTE questa struttura:\n'
+            f
