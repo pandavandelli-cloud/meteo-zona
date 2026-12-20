@@ -398,7 +398,6 @@ def _costruisci_analisi_strutturata_fallback(loc, d, h, fascia):
         if max(rain_ec_tot, rain_gfs_tot) < 2.0 else
         f"Settimana con passaggi più dinamici o piovosi alternati a pause: cumulata stimata intorno a {rain_ec_tot} mm per ECMWF e {rain_gfs_tot} mm per GFS."
     )
-
     return (
         f'<div style="margin:0 0 10px 0;">'
         f'<strong>\U0001f52c Analisi generale (ECMWF vs GFS \u2022 Orizzonte 168 ore):</strong>'
